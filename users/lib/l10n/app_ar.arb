@@ -1,0 +1,50 @@
+{
+  "@@locale": "ar",
+
+  "appName": "السويسة",
+  "languageButton": "EN",
+  "languageTooltip": "تغيير اللغة",
+
+  "homeTitle": "الرئيسية",
+  "latestNews": "آخر الأخبار",
+  "newsTitle": "الأخبار",
+  "noNews": "لا توجد أخبار بعد.",
+  "newsLoadError": "تعذّر تحميل الأخبار.",
+  "retry": "إعادة المحاولة",
+
+  "login": "تسجيل الدخول",
+  "loginTitle": "تسجيل الدخول",
+  "logout": "تسجيل الخروج",
+  "logoutConfirm": "هل تريد تسجيل الخروج؟",
+  "cancel": "إلغاء",
+  "account": "الحساب",
+  "continueAsGuest": "المتابعة كزائر",
+  "phoneLabel": "رقم الهاتف",
+  "phoneRequired": "أدخل رقم هاتفك",
+  "passwordLabel": "كلمة المرور",
+  "passwordRequired": "أدخل كلمة المرور",
+
+  "loginRequiredTitle": "تسجيل الدخول مطلوب",
+  "loginRequiredMessage": "يجب تسجيل الدخول لاستخدام هذه الميزة.\nهل تريد تسجيل الدخول الآن؟",
+  "notNow": "ليس الآن",
+
+  "changePassword": "تغيير كلمة المرور",
+  "changePasswordHeading": "اختر كلمة مرور جديدة",
+  "changePasswordPromptTitle": "غيّر كلمة المرور",
+  "changePasswordPromptMessage": "تم تعيين كلمة المرور من قبل الإدارة.\nحفاظاً على أمانك، يرجى تغييرها إلى كلمة مرور جديدة.",
+  "later": "لاحقاً",
+  "changeNow": "غيّرها الآن",
+  "newPasswordLabel": "كلمة المرور الجديدة",
+  "newPasswordRequired": "أدخل كلمة مرور جديدة",
+  "passwordMinLength": "{count} أحرف على الأقل",
+  "confirmPasswordLabel": "تأكيد كلمة المرور الجديدة",
+  "passwordsDontMatch": "كلمتا المرور غير متطابقتين",
+  "savePassword": "حفظ كلمة المرور",
+  "passwordChanged": "تم تغيير كلمة المرور بنجاح.",
+
+  "errorWrongCredentials": "رقم الهاتف أو كلمة المرور غير صحيحة.",
+  "errorNoProfile": "لا يوجد ملف شخصي لهذا الحساب.",
+  "errorAccountDisabled": "هذا الحساب معطّل.",
+  "errorSamePassword": "يجب أن تكون كلمة المرور الجديدة مختلفة عن القديمة.",
+  "errorGeneric": "حدث خطأ ما. يرجى المحاولة مرة أخرى."
+}
