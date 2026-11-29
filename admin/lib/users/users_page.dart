@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../auth/auth_service.dart';
 import 'user_model.dart';
+import 'import/import_users_dialog.dart';
 import 'users_service.dart';
 import 'widgets/reset_password_dialog.dart';
 import 'widgets/user_form_dialog.dart';
@@ -64,6 +65,15 @@ class _UsersPageState extends State<UsersPage> {
       _toast(user == null ? 'User created' : 'User updated');
       await _load();
     }
+  }
+
+  Future<void> _openImport() async {
+    final created = await showDialog<bool>(
+      context: context,
+      barrierDismissible: false,
+      builder: (_) => const ImportUsersDialog(),
+    );
+    if (created == true) await _load();
   }
 
   Future<void> _resetPassword(UserProfile u) async {
@@ -157,6 +167,11 @@ class _UsersPageState extends State<UsersPage> {
                 icon: const Icon(Icons.person_add),
                 label: const Text('Add user'),
                 onPressed: () => _openForm(),
+              ),
+              OutlinedButton.icon(
+                icon: const Icon(Icons.upload_file),
+                label: const Text('Import users'),
+                onPressed: _openImport,
               ),
             ],
           ),

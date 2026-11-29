@@ -70,10 +70,37 @@ class UsersService {
   static Future<void> setActive(String userId, bool isActive) =>
       _call({'action': 'set_active', 'user_id': userId, 'is_active': isActive});
 
+  /// Creates many users. Returns one result per row:
+  /// { phone, ok, error, user_id }
+  static Future<List<Map<String, dynamic>>> bulkCreate(
+      List<Map<String, dynamic>> rows) async {
+    final data = await _call({'action': 'bulk_create', 'rows': rows});
+    final results = (data is Map ? data['results'] : null) as List? ?? [];
+    return results.cast<Map<String, dynamic>>();
+  }
+
+  /// Which of these phones are already used in profiles.
+  static Future<Set<String>> existingPhones(List<String> phones) async {
+    final found = <String>{};
+    const chunk = 200;
+    for (var i = 0; i < phones.length; i += chunk) {
+      final part = phones.sublist(
+          i, i + chunk > phones.length ? phones.length : i + chunk);
+      final rows =
+          await _client.from('profiles').select('phone').inFilter('phone', part);
+      for (final r in rows) {
+        final p = r['phone'];
+        if (p is String) found.add(p);
+      }
+    }
+    return found;
+  }
+
   // ------------------------------------------------------------- helpers
-  static Future<void> _call(Map<String, dynamic> body) async {
+  static Future<dynamic> _call(Map<String, dynamic> body) async {
     try {
-      await _client.functions.invoke('admin-users', body: body);
+      final res = await _client.functions.invoke('admin-users', body: body);
+      return res.data;
     } on FunctionException catch (e) {
       final d = e.details;
       if (d is Map && d['error'] != null) throw d['error'].toString();
