@@ -1,0 +1,50 @@
+/// Roles used in the app. Only 'admin' can open the admin app.
+const List<String> kUserRoles = ['admin', 'user'];
+
+/// One row of the "profiles" table.
+class UserProfile {
+  final String id;
+  final String fullName;
+  final String? phone;
+  final String? email;
+  final String role;
+  final String? avatarUrl;
+  final bool isActive;
+  final bool mustChangePassword;
+  final DateTime? createdAt;
+
+  const UserProfile({
+    required this.id,
+    required this.fullName,
+    this.phone,
+    this.email,
+    required this.role,
+    this.avatarUrl,
+    required this.isActive,
+    this.mustChangePassword = false,
+    this.createdAt,
+  });
+
+  factory UserProfile.fromMap(Map<String, dynamic> m) => UserProfile(
+        id: m['id'] as String,
+        fullName: (m['full_name'] as String?) ?? '',
+        phone: m['phone'] as String?,
+        email: m['email'] as String?,
+        role: (m['role'] as String?) ?? 'user',
+        avatarUrl: m['avatar_url'] as String?,
+        isActive: (m['is_active'] as bool?) ?? true,
+        mustChangePassword: (m['must_change_password'] as bool?) ?? false,
+        createdAt: m['created_at'] == null
+            ? null
+            : DateTime.tryParse(m['created_at'] as String),
+      );
+
+  /// Name to show; falls back to phone / email when name is empty.
+  String get displayName => fullName.isNotEmpty
+      ? fullName
+      : (phone?.isNotEmpty == true ? phone! : (email ?? 'No name'));
+
+  /// Hidden login emails (70123456@app.local) are not real emails.
+  String? get realEmail =>
+      (email != null && !email!.endsWith('@app.local')) ? email : null;
+}

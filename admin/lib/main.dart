@@ -3,8 +3,9 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 
 import 'auth/auth_service.dart';
 import 'auth/login_page.dart';
+import 'core/app_routes.dart';
 import 'core/supabase_config.dart';
-import 'home/home_page.dart';
+import 'dashboard/dashboard_page.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -21,13 +22,14 @@ class AdminApp extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return MaterialApp(
-      title: 'Admin',
+      title: 'Sweissa Admin',
       debugShowCheckedModeBanner: false,
       theme: ThemeData(colorSchemeSeed: Colors.blue, useMaterial3: true),
-      initialRoute: AuthService.isLoggedIn ? '/home' : '/login',
+      initialRoute:
+          AuthService.isLoggedIn ? AppRoutes.dashboard : AppRoutes.login,
       routes: {
-        '/login': (_) => const LoginPage(),
-        '/home': (_) => const HomePage(),
+        AppRoutes.login: (_) => const LoginPage(),
+        AppRoutes.dashboard: (_) => const DashboardPage(),
       },
     );
   }

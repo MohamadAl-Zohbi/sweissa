@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../core/app_routes.dart';
 import 'auth_service.dart';
 
 class LoginPage extends StatefulWidget {
@@ -38,7 +39,7 @@ class _LoginPageState extends State<LoginPage> {
         password: _passwordController.text,
       );
       if (!mounted) return;
-      Navigator.of(context).pushReplacementNamed('/home');
+      Navigator.of(context).pushReplacementNamed(AppRoutes.dashboard);
     } catch (e) {
       setState(() => _error = e.toString());
     } finally {

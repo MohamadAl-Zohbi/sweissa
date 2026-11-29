@@ -1,0 +1,90 @@
+import 'dart:math';
+
+import 'package:supabase_flutter/supabase_flutter.dart';
+
+import 'user_model.dart';
+
+/// All Supabase calls for the Users feature.
+///
+/// Reading the list uses the table directly (allowed for admins by RLS).
+/// Create / edit / reset password / freeze go through the "admin-users"
+/// Edge Function, because they need the secret key on the server.
+class UsersService {
+  static SupabaseClient get _client => Supabase.instance.client;
+
+  // ---------------------------------------------------------------- read
+  static Future<List<UserProfile>> fetchUsers({
+    String search = '',
+    String? role,
+  }) async {
+    var query = _client.from('profiles').select();
+
+    if (role != null) query = query.eq('role', role);
+
+    final s = search.trim().replaceAll(RegExp(r'[,()%]'), '');
+    if (s.isNotEmpty) {
+      query = query.or('full_name.ilike.%$s%,phone.ilike.%$s%,email.ilike.%$s%');
+    }
+
+    final rows = await query.order('created_at', ascending: false);
+    return rows.map(UserProfile.fromMap).toList();
+  }
+
+  // ------------------------------------------------------------- actions
+  static Future<void> createUser({
+    required String fullName,
+    required String phone,
+    required String password,
+    required String role,
+    String? email,
+  }) =>
+      _call({
+        'action': 'create',
+        'full_name': fullName,
+        'phone': phone,
+        'password': password,
+        'role': role,
+        'email': email,
+      });
+
+  static Future<void> updateUser({
+    required String userId,
+    required String fullName,
+    required String phone,
+    required String role,
+    String? email,
+  }) =>
+      _call({
+        'action': 'update',
+        'user_id': userId,
+        'full_name': fullName,
+        'phone': phone,
+        'role': role,
+        'email': email,
+      });
+
+  static Future<void> resetPassword(String userId, String password) =>
+      _call({'action': 'reset_password', 'user_id': userId, 'password': password});
+
+  /// isActive = false -> account is frozen (cannot log in).
+  static Future<void> setActive(String userId, bool isActive) =>
+      _call({'action': 'set_active', 'user_id': userId, 'is_active': isActive});
+
+  // ------------------------------------------------------------- helpers
+  static Future<void> _call(Map<String, dynamic> body) async {
+    try {
+      await _client.functions.invoke('admin-users', body: body);
+    } on FunctionException catch (e) {
+      final d = e.details;
+      if (d is Map && d['error'] != null) throw d['error'].toString();
+      throw 'Server error (${e.status}). Is the "admin-users" function deployed?';
+    }
+  }
+
+  /// Random 8-character password without confusing letters (0/O, 1/l).
+  static String generatePassword([int length = 8]) {
+    const chars = 'abcdefghjkmnpqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+    final r = Random.secure();
+    return List.generate(length, (_) => chars[r.nextInt(chars.length)]).join();
+  }
+}
