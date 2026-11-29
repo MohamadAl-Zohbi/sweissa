@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import 'auth/account_watcher.dart';
 import 'core/locale_controller.dart';
 import 'core/supabase_config.dart';
 import 'home/home_page.dart';
@@ -16,7 +17,12 @@ Future<void> main() async {
   final localeController = LocaleController();
   await localeController.load();
   runApp(MyApp(localeController: localeController));
+  // Logs the user out if the admin freezes the account.
+  AccountWatcher.instance.start(navigatorKey);
 }
+
+/// Lets non-widget code (AccountWatcher) show dialogs.
+final navigatorKey = GlobalKey<NavigatorState>();
 
 final supabase = Supabase.instance.client;
 
@@ -32,6 +38,7 @@ class MyApp extends StatelessWidget {
       child: ListenableBuilder(
         listenable: localeController,
         builder: (context, _) => MaterialApp(
+          navigatorKey: navigatorKey,
           onGenerateTitle: (context) => AppLocalizations.of(context).appName,
           debugShowCheckedModeBanner: false,
           locale: localeController.locale,

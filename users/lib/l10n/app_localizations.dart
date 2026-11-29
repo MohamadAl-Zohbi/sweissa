@@ -329,7 +329,7 @@ abstract class AppLocalizations {
   /// No description provided for @errorAccountDisabled.
   ///
   /// In en, this message translates to:
-  /// **'This account is disabled.'**
+  /// **'This account is frozen. Please contact the administration.'**
   String get errorAccountDisabled;
 
   /// No description provided for @errorSamePassword.
@@ -343,6 +343,36 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Something went wrong. Please try again.'**
   String get errorGeneric;
+
+  /// No description provided for @accountFrozenTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Account frozen'**
+  String get accountFrozenTitle;
+
+  /// No description provided for @accountFrozenMessage.
+  ///
+  /// In en, this message translates to:
+  /// **'Your account has been frozen, so you have been logged out.\nPlease contact the administration.'**
+  String get accountFrozenMessage;
+
+  /// No description provided for @ok.
+  ///
+  /// In en, this message translates to:
+  /// **'OK'**
+  String get ok;
+
+  /// No description provided for @otherDeviceTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Linked to another phone'**
+  String get otherDeviceTitle;
+
+  /// No description provided for @errorOtherDevice.
+  ///
+  /// In en, this message translates to:
+  /// **'This account is linked to another phone.\nTo use it on this phone, please contact the administration.'**
+  String get errorOtherDevice;
 }
 
 class _AppLocalizationsDelegate

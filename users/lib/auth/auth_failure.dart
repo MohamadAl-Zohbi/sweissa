@@ -5,6 +5,7 @@ enum AuthFailureCode {
   noProfile,
   accountDisabled,
   samePassword,
+  otherDevice,
   other,
 }
 
@@ -27,6 +28,7 @@ String errorText(AppLocalizations t, Object error) {
     AuthFailureCode.noProfile => t.errorNoProfile,
     AuthFailureCode.accountDisabled => t.errorAccountDisabled,
     AuthFailureCode.samePassword => t.errorSamePassword,
+    AuthFailureCode.otherDevice => t.errorOtherDevice,
     AuthFailureCode.other => error.details ?? t.errorGeneric,
   };
 }

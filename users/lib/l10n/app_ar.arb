@@ -1,17 +1,14 @@
 {
   "@@locale": "ar",
-
   "appName": "السويسة",
   "languageButton": "EN",
   "languageTooltip": "تغيير اللغة",
-
   "homeTitle": "الرئيسية",
   "latestNews": "آخر الأخبار",
   "newsTitle": "الأخبار",
   "noNews": "لا توجد أخبار بعد.",
   "newsLoadError": "تعذّر تحميل الأخبار.",
   "retry": "إعادة المحاولة",
-
   "login": "تسجيل الدخول",
   "loginTitle": "تسجيل الدخول",
   "logout": "تسجيل الخروج",
@@ -23,11 +20,9 @@
   "phoneRequired": "أدخل رقم هاتفك",
   "passwordLabel": "كلمة المرور",
   "passwordRequired": "أدخل كلمة المرور",
-
   "loginRequiredTitle": "تسجيل الدخول مطلوب",
   "loginRequiredMessage": "يجب تسجيل الدخول لاستخدام هذه الميزة.\nهل تريد تسجيل الدخول الآن؟",
   "notNow": "ليس الآن",
-
   "changePassword": "تغيير كلمة المرور",
   "changePasswordHeading": "اختر كلمة مرور جديدة",
   "changePasswordPromptTitle": "غيّر كلمة المرور",
@@ -41,10 +36,14 @@
   "passwordsDontMatch": "كلمتا المرور غير متطابقتين",
   "savePassword": "حفظ كلمة المرور",
   "passwordChanged": "تم تغيير كلمة المرور بنجاح.",
-
   "errorWrongCredentials": "رقم الهاتف أو كلمة المرور غير صحيحة.",
   "errorNoProfile": "لا يوجد ملف شخصي لهذا الحساب.",
-  "errorAccountDisabled": "هذا الحساب معطّل.",
+  "errorAccountDisabled": "هذا الحساب مجمّد. يرجى التواصل مع الإدارة.",
   "errorSamePassword": "يجب أن تكون كلمة المرور الجديدة مختلفة عن القديمة.",
-  "errorGeneric": "حدث خطأ ما. يرجى المحاولة مرة أخرى."
+  "errorGeneric": "حدث خطأ ما. يرجى المحاولة مرة أخرى.",
+  "accountFrozenTitle": "الحساب مجمّد",
+  "accountFrozenMessage": "تم تجميد حسابك، لذلك تم تسجيل خروجك.\nيرجى التواصل مع الإدارة.",
+  "ok": "حسناً",
+  "otherDeviceTitle": "الحساب مرتبط بهاتف آخر",
+  "errorOtherDevice": "هذا الحساب مرتبط بهاتف آخر.\nلاستخدامه على هذا الهاتف، يرجى التواصل مع الإدارة."
 }

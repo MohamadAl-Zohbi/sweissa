@@ -127,7 +127,8 @@ class AppLocalizationsAr extends AppLocalizations {
   String get errorNoProfile => 'لا يوجد ملف شخصي لهذا الحساب.';
 
   @override
-  String get errorAccountDisabled => 'هذا الحساب معطّل.';
+  String get errorAccountDisabled =>
+      'هذا الحساب مجمّد. يرجى التواصل مع الإدارة.';
 
   @override
   String get errorSamePassword =>
@@ -135,4 +136,21 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get errorGeneric => 'حدث خطأ ما. يرجى المحاولة مرة أخرى.';
+
+  @override
+  String get accountFrozenTitle => 'الحساب مجمّد';
+
+  @override
+  String get accountFrozenMessage =>
+      'تم تجميد حسابك، لذلك تم تسجيل خروجك.\nيرجى التواصل مع الإدارة.';
+
+  @override
+  String get ok => 'حسناً';
+
+  @override
+  String get otherDeviceTitle => 'الحساب مرتبط بهاتف آخر';
+
+  @override
+  String get errorOtherDevice =>
+      'هذا الحساب مرتبط بهاتف آخر.\nلاستخدامه على هذا الهاتف، يرجى التواصل مع الإدارة.';
 }

@@ -70,6 +70,11 @@ class UsersService {
   static Future<void> setActive(String userId, bool isActive) =>
       _call({'action': 'set_active', 'user_id': userId, 'is_active': isActive});
 
+  /// Unlinks the user's phone so they can log in on a new one
+  /// (SQL function public.admin_reset_device, 07_device_lock.sql).
+  static Future<void> resetDevice(String userId) =>
+      _client.rpc('admin_reset_device', params: {'p_user_id': userId});
+
   /// Creates many users. Returns one result per row:
   /// { phone, ok, error, user_id }
   static Future<List<Map<String, dynamic>>> bulkCreate(

@@ -13,6 +13,10 @@ class UserProfile {
   final bool mustChangePassword;
   final DateTime? createdAt;
 
+  /// Phone the account is locked to (users app). null = not linked yet.
+  final String? deviceName;
+  final bool hasDevice;
+
   const UserProfile({
     required this.id,
     required this.fullName,
@@ -23,6 +27,8 @@ class UserProfile {
     required this.isActive,
     this.mustChangePassword = false,
     this.createdAt,
+    this.deviceName,
+    this.hasDevice = false,
   });
 
   factory UserProfile.fromMap(Map<String, dynamic> m) => UserProfile(
@@ -37,6 +43,8 @@ class UserProfile {
         createdAt: m['created_at'] == null
             ? null
             : DateTime.tryParse(m['created_at'] as String),
+        deviceName: m['device_name'] as String?,
+        hasDevice: m['device_id'] != null,
       );
 
   /// Name to show; falls back to phone / email when name is empty.

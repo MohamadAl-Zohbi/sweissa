@@ -221,6 +221,15 @@ Deno.serve(async (req) => {
         const { error: pErr } = await admin
           .from("profiles").update({ is_active: isActive }).eq("id", userId);
         if (pErr) return json({ error: pErr.message }, 400);
+
+        // Freeze: also end the sessions of anyone already logged in,
+        // so their login cannot be renewed (06_freeze_sessions.sql).
+        if (!isActive) {
+          const { error: sErr } = await admin.rpc("revoke_user_sessions", {
+            p_user_id: userId,
+          });
+          if (sErr) console.error("revoke_user_sessions failed:", sErr.message);
+        }
         return json({ ok: true });
       }
 

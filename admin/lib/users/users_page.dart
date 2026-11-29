@@ -115,6 +115,36 @@ class _UsersPageState extends State<UsersPage> {
     }
   }
 
+  Future<void> _resetDevice(UserProfile u) async {
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Reset device?'),
+        content: Text(
+            '${u.displayName} is linked to: ${u.deviceName ?? 'a phone'}.\n\n'
+            'After reset, the NEXT phone they log in on becomes the linked one. '
+            'The old phone will be logged out.'),
+        actions: [
+          TextButton(
+              onPressed: () => Navigator.pop(ctx, false),
+              child: const Text('Cancel')),
+          ElevatedButton(
+              onPressed: () => Navigator.pop(ctx, true),
+              child: const Text('Reset device')),
+        ],
+      ),
+    );
+    if (ok != true) return;
+
+    try {
+      await UsersService.resetDevice(u.id);
+      _toast('Device reset');
+      await _load();
+    } catch (e) {
+      _toast('Error: $e');
+    }
+  }
+
   void _toast(String msg) {
     if (!mounted) return;
     ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(msg)));
@@ -197,7 +227,11 @@ class _UsersPageState extends State<UsersPage> {
       itemBuilder: (context, i) {
         final u = _users[i];
         final isMe = u.id == me;
-        final subtitle = [u.phone, u.realEmail]
+        final subtitle = [
+          u.phone,
+          u.realEmail,
+          if (u.hasDevice) '📱 ${u.deviceName ?? 'linked phone'}',
+        ]
             .where((x) => x != null && x.isNotEmpty)
             .join(' • ');
 
@@ -224,6 +258,7 @@ class _UsersPageState extends State<UsersPage> {
               if (!u.isActive) const _Tag('frozen', Colors.blueGrey),
               if (u.mustChangePassword)
                 const _Tag('temp password', Colors.orange),
+              if (u.hasDevice) const _Tag('phone linked', Colors.green),
               if (isMe) const Text('(you)', style: TextStyle(color: Colors.grey)),
             ],
           ),
@@ -238,6 +273,8 @@ class _UsersPageState extends State<UsersPage> {
                   _resetPassword(u);
                 case 'freeze':
                   _toggleFreeze(u);
+                case 'device':
+                  _resetDevice(u);
               }
             },
             itemBuilder: (_) => [
@@ -251,6 +288,13 @@ class _UsersPageState extends State<UsersPage> {
                     leading: Icon(Icons.lock_reset),
                     title: Text('Reset password')),
               ),
+              if (u.hasDevice)
+                const PopupMenuItem(
+                  value: 'device',
+                  child: ListTile(
+                      leading: Icon(Icons.phonelink_erase),
+                      title: Text('Reset device')),
+                ),
               if (!isMe)
                 PopupMenuItem(
                   value: 'freeze',

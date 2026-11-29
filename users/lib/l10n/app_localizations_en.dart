@@ -127,7 +127,8 @@ class AppLocalizationsEn extends AppLocalizations {
   String get errorNoProfile => 'No profile found for this account.';
 
   @override
-  String get errorAccountDisabled => 'This account is disabled.';
+  String get errorAccountDisabled =>
+      'This account is frozen. Please contact the administration.';
 
   @override
   String get errorSamePassword =>
@@ -135,4 +136,21 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get errorGeneric => 'Something went wrong. Please try again.';
+
+  @override
+  String get accountFrozenTitle => 'Account frozen';
+
+  @override
+  String get accountFrozenMessage =>
+      'Your account has been frozen, so you have been logged out.\nPlease contact the administration.';
+
+  @override
+  String get ok => 'OK';
+
+  @override
+  String get otherDeviceTitle => 'Linked to another phone';
+
+  @override
+  String get errorOtherDevice =>
+      'This account is linked to another phone.\nTo use it on this phone, please contact the administration.';
 }

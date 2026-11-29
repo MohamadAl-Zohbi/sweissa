@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../l10n/app_localizations.dart';
+import 'account_watcher.dart';
 import 'auth_service.dart';
 import 'login_page.dart';
 
@@ -15,7 +16,10 @@ import 'login_page.dart';
 /// - Guest      -> asks "Log in?"; opens LoginPage if they agree.
 ///                 Returns true only if the login succeeded.
 Future<bool> requireLogin(BuildContext context) async {
-  if (AuthService.isLoggedIn) return true;
+  if (AuthService.isLoggedIn) {
+    // Make sure the account was not frozen meanwhile.
+    return AccountWatcher.instance.check();
+  }
 
   final t = AppLocalizations.of(context);
 

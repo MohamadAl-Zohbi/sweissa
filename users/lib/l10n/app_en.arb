@@ -1,17 +1,14 @@
 {
   "@@locale": "en",
-
   "appName": "Sweissa",
   "languageButton": "عربي",
   "languageTooltip": "Change language",
-
   "homeTitle": "Home",
   "latestNews": "Latest news",
   "newsTitle": "News",
   "noNews": "No news yet.",
   "newsLoadError": "Could not load news.",
   "retry": "Retry",
-
   "login": "Log in",
   "loginTitle": "Login",
   "logout": "Log out",
@@ -23,11 +20,9 @@
   "phoneRequired": "Enter your phone number",
   "passwordLabel": "Password",
   "passwordRequired": "Enter your password",
-
   "loginRequiredTitle": "Login required",
   "loginRequiredMessage": "You need to log in to use this feature.\nDo you want to log in now?",
   "notNow": "Not now",
-
   "changePassword": "Change password",
   "changePasswordHeading": "Choose a new password",
   "changePasswordPromptTitle": "Change your password",
@@ -38,16 +33,24 @@
   "newPasswordRequired": "Enter a new password",
   "passwordMinLength": "At least {count} characters",
   "@passwordMinLength": {
-    "placeholders": { "count": { "type": "int" } }
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
   },
   "confirmPasswordLabel": "Confirm new password",
   "passwordsDontMatch": "Passwords do not match",
   "savePassword": "Save password",
   "passwordChanged": "Password changed successfully.",
-
   "errorWrongCredentials": "Wrong phone number or password.",
   "errorNoProfile": "No profile found for this account.",
-  "errorAccountDisabled": "This account is disabled.",
+  "errorAccountDisabled": "This account is frozen. Please contact the administration.",
   "errorSamePassword": "The new password must be different from the old one.",
-  "errorGeneric": "Something went wrong. Please try again."
+  "errorGeneric": "Something went wrong. Please try again.",
+  "accountFrozenTitle": "Account frozen",
+  "accountFrozenMessage": "Your account has been frozen, so you have been logged out.\nPlease contact the administration.",
+  "ok": "OK",
+  "otherDeviceTitle": "Linked to another phone",
+  "errorOtherDevice": "This account is linked to another phone.\nTo use it on this phone, please contact the administration."
 }
