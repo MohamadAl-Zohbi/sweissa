@@ -1,0 +1,18 @@
+[build]
+  publish = "build/web"
+  command = """
+    if [ ! -d "$HOME/flutter" ]; then
+      git clone https://github.com/flutter/flutter.git -b stable --depth 1 "$HOME/flutter";
+    fi &&
+    "$HOME/flutter/bin/flutter" config --enable-web &&
+    "$HOME/flutter/bin/flutter" pub get &&
+    "$HOME/flutter/bin/flutter" build web --release
+  """
+  # Skip the build if nothing changed inside this folder
+  ignore = "git diff --quiet $CACHED_COMMIT_REF $COMMIT_REF -- ."
+
+# Any URL opens the Flutter app (so refreshing a page never shows 404)
+[[redirects]]
+  from = "/*"
+  to = "/index.html"
+  status = 200
