@@ -25,12 +25,22 @@ class AdminApp extends StatelessWidget {
       title: 'Sweissa Admin',
       debugShowCheckedModeBanner: false,
       theme: ThemeData(colorSchemeSeed: Colors.blue, useMaterial3: true),
-      initialRoute:
-          AuthService.isLoggedIn ? AppRoutes.dashboard : AppRoutes.login,
-      routes: {
-        AppRoutes.login: (_) => const LoginPage(),
-        AppRoutes.dashboard: (_) => const DashboardPage(),
-      },
+      // On the web Flutter opens the URL in the address bar (/, /login, ...)
+      // instead of initialRoute. So EVERY route decides by login state:
+      // logged in -> dashboard, otherwise -> login.
+      onGenerateInitialRoutes: (_) => [_route(null)],
+      onGenerateRoute: (settings) => _route(settings),
+    );
+  }
+
+  static Route<void> _route(RouteSettings? settings) {
+    final loggedIn = AuthService.isLoggedIn;
+    return MaterialPageRoute(
+      settings: RouteSettings(
+        name: loggedIn ? AppRoutes.dashboard : AppRoutes.login,
+        arguments: settings?.arguments,
+      ),
+      builder: (_) => loggedIn ? const DashboardPage() : const LoginPage(),
     );
   }
 }
