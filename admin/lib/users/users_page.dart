@@ -1,11 +1,14 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 
 import '../auth/auth_service.dart';
 import 'user_model.dart';
-import 'import/import_users_dialog.dart';
 import 'users_service.dart';
 import 'widgets/reset_password_dialog.dart';
 import 'widgets/user_form_dialog.dart';
+import '../core/crud/format.dart';
+import '../core/i18n.dart';
 
 /// Users list: search, filter, add, edit, reset password, freeze.
 class UsersPage extends StatefulWidget {
@@ -17,6 +20,7 @@ class UsersPage extends StatefulWidget {
 
 class _UsersPageState extends State<UsersPage> {
   final _searchController = TextEditingController();
+  Timer? _searchDelay; // search while typing, after a short pause
   String? _roleFilter;
   bool _loading = true;
   String? _error;
@@ -30,11 +34,15 @@ class _UsersPageState extends State<UsersPage> {
 
   @override
   void dispose() {
+    _searchDelay?.cancel();
     _searchController.dispose();
     super.dispose();
   }
 
+  int _loadNo = 0; // only the newest request may update the list
+
   Future<void> _load() async {
+    final no = ++_loadNo;
     setState(() {
       _loading = true;
       _error = null;
@@ -44,36 +52,27 @@ class _UsersPageState extends State<UsersPage> {
         search: _searchController.text,
         role: _roleFilter,
       );
-      if (!mounted) return;
+      if (!mounted || no != _loadNo) return;
       setState(() => _users = users);
     } catch (e) {
-      if (!mounted) return;
+      if (!mounted || no != _loadNo) return;
       setState(() => _error = e.toString());
     } finally {
-      if (mounted) setState(() => _loading = false);
+      if (mounted && no == _loadNo) setState(() => _loading = false);
     }
   }
 
   // ------------------------------------------------------------ actions
-  Future<void> _openForm([UserProfile? user]) async {
+  Future<void> _openForm(UserProfile user) async {
     final saved = await showDialog<bool>(
       context: context,
       barrierDismissible: false,
       builder: (_) => UserFormDialog(user: user),
     );
     if (saved == true) {
-      _toast(user == null ? 'User created' : 'User updated');
+      _toast(tr('User updated'));
       await _load();
     }
-  }
-
-  Future<void> _openImport() async {
-    final created = await showDialog<bool>(
-      context: context,
-      barrierDismissible: false,
-      builder: (_) => const ImportUsersDialog(),
-    );
-    if (created == true) await _load();
   }
 
   Future<void> _resetPassword(UserProfile u) async {
@@ -90,17 +89,26 @@ class _UsersPageState extends State<UsersPage> {
     final ok = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: Text(freeze ? 'Freeze account?' : 'Unfreeze account?'),
-        content: Text(freeze
-            ? '${u.displayName} will not be able to log in until you unfreeze the account.'
-            : '${u.displayName} will be able to log in again.'),
+        title: Text(tr(freeze ? 'Freeze account?' : 'Unfreeze account?')),
+        content: Text(
+          freeze
+              ? tr(
+                  '{name} will not be able to log in until you unfreeze the account.',
+                  {'name': u.displayName},
+                )
+              : tr('{name} will be able to log in again.', {
+                  'name': u.displayName,
+                }),
+        ),
         actions: [
           TextButton(
-              onPressed: () => Navigator.pop(ctx, false),
-              child: const Text('Cancel')),
+            onPressed: () => Navigator.pop(ctx, false),
+            child: Text(tr('Cancel')),
+          ),
           ElevatedButton(
-              onPressed: () => Navigator.pop(ctx, true),
-              child: Text(freeze ? 'Freeze' : 'Unfreeze')),
+            onPressed: () => Navigator.pop(ctx, true),
+            child: Text(freeze ? 'Freeze' : 'Unfreeze'),
+          ),
         ],
       ),
     );
@@ -108,7 +116,7 @@ class _UsersPageState extends State<UsersPage> {
 
     try {
       await UsersService.setActive(u.id, !freeze);
-      _toast(freeze ? 'Account frozen' : 'Account unfrozen');
+      _toast(tr(freeze ? 'Account frozen' : 'Account unfrozen'));
       await _load();
     } catch (e) {
       _toast('Error: $e');
@@ -119,18 +127,20 @@ class _UsersPageState extends State<UsersPage> {
     final ok = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: const Text('Reset device?'),
+        title: Text(tr('Reset device?')),
         content: Text(
-            '${u.displayName} is linked to: ${u.deviceName ?? 'a phone'}.\n\n'
-            'After reset, the NEXT phone they log in on becomes the linked one. '
-            'The old phone will be logged out.'),
+          '${tr('{name} is linked to: {device}.', {'name': u.displayName, 'device': u.deviceName ?? tr('a phone')})}\n\n${tr('After reset, the NEXT phone they log in on becomes the linked one. '
+          'The old phone will be logged out.')}',
+        ),
         actions: [
           TextButton(
-              onPressed: () => Navigator.pop(ctx, false),
-              child: const Text('Cancel')),
+            onPressed: () => Navigator.pop(ctx, false),
+            child: Text(tr('Cancel')),
+          ),
           ElevatedButton(
-              onPressed: () => Navigator.pop(ctx, true),
-              child: const Text('Reset device')),
+            onPressed: () => Navigator.pop(ctx, true),
+            child: Text(tr('Reset device')),
+          ),
         ],
       ),
     );
@@ -138,7 +148,7 @@ class _UsersPageState extends State<UsersPage> {
 
     try {
       await UsersService.resetDevice(u.id);
-      _toast('Device reset');
+      _toast(tr('Device reset'));
       await _load();
     } catch (e) {
       _toast('Error: $e');
@@ -166,20 +176,30 @@ class _UsersPageState extends State<UsersPage> {
                 width: 320,
                 child: TextField(
                   controller: _searchController,
-                  decoration: const InputDecoration(
-                    hintText: 'Search name, phone or email',
+                  decoration: InputDecoration(
+                    hintText: tr('Search name, phone or email'),
                     prefixIcon: Icon(Icons.search),
                     border: OutlineInputBorder(),
                     isDense: true,
                   ),
-                  onSubmitted: (_) => _load(),
+                  onChanged: (_) {
+                    _searchDelay?.cancel();
+                    _searchDelay = Timer(
+                      const Duration(milliseconds: 400),
+                      _load,
+                    );
+                  },
+                  onSubmitted: (_) {
+                    _searchDelay?.cancel();
+                    _load();
+                  },
                 ),
               ),
               DropdownButton<String?>(
                 value: _roleFilter,
-                hint: const Text('All roles'),
+                hint: Text(tr('All roles')),
                 items: [
-                  const DropdownMenuItem(value: null, child: Text('All roles')),
+                  DropdownMenuItem(value: null, child: Text(tr('All roles'))),
                   for (final r in kUserRoles)
                     DropdownMenuItem(value: r, child: Text(r)),
                 ],
@@ -190,18 +210,18 @@ class _UsersPageState extends State<UsersPage> {
               ),
               IconButton(
                 icon: const Icon(Icons.refresh),
-                tooltip: 'Refresh',
+                tooltip: tr('Refresh'),
                 onPressed: _load,
               ),
-              FilledButton.icon(
-                icon: const Icon(Icons.person_add),
-                label: const Text('Add user'),
-                onPressed: () => _openForm(),
-              ),
-              OutlinedButton.icon(
-                icon: const Icon(Icons.upload_file),
-                label: const Text('Import users'),
-                onPressed: _openImport,
+              Tooltip(
+                message: tr(
+                  'Open a citizen and click "Create app account", '
+                  'or use "Import citizens" on the Citizens page.',
+                ),
+                child: Chip(
+                  avatar: Icon(Icons.info_outline, size: 18),
+                  label: Text(tr('Accounts are created from Citizens')),
+                ),
               ),
             ],
           ),
@@ -217,7 +237,7 @@ class _UsersPageState extends State<UsersPage> {
     if (_error != null) {
       return Center(child: Text(_error!, textAlign: TextAlign.center));
     }
-    if (_users.isEmpty) return const Center(child: Text('No users found.'));
+    if (_users.isEmpty) return Center(child: Text(tr('No users found.')));
 
     final me = AuthService.currentUserId;
 
@@ -227,44 +247,48 @@ class _UsersPageState extends State<UsersPage> {
       itemBuilder: (context, i) {
         final u = _users[i];
         final isMe = u.id == me;
+        final isAdmin = u.role == 'admin';
         final subtitle = [
           u.phone,
           u.realEmail,
-          if (u.hasDevice) '📱 ${u.deviceName ?? 'linked phone'}',
-        ]
-            .where((x) => x != null && x.isNotEmpty)
-            .join(' • ');
+          if (u.hasDevice) '📱 ${u.deviceName ?? tr('linked phone')}',
+        ].where((x) => x != null && x.isNotEmpty).join(' • ');
 
         return ListTile(
           leading: CircleAvatar(
             backgroundColor: u.isActive ? null : Colors.grey.shade300,
-            backgroundImage:
-                u.avatarUrl != null ? NetworkImage(u.avatarUrl!) : null,
+            backgroundImage: u.avatarUrl != null
+                ? NetworkImage(u.avatarUrl!)
+                : null,
             child: u.avatarUrl == null
                 ? (u.isActive
-                    ? Text(u.displayName.characters.first.toUpperCase())
-                    : const Icon(Icons.ac_unit, color: Colors.blueGrey))
+                      ? Text(u.displayName.characters.first.toUpperCase())
+                      : const Icon(Icons.ac_unit, color: Colors.blueGrey))
                 : null,
           ),
           title: Wrap(
             spacing: 6,
             crossAxisAlignment: WrapCrossAlignment.center,
             children: [
-              Text(u.displayName,
-                  style: TextStyle(
-                    color: u.isActive ? null : Colors.grey,
-                  )),
-              _Tag(u.role, u.role == 'admin' ? Colors.indigo : Colors.teal),
-              if (!u.isActive) const _Tag('frozen', Colors.blueGrey),
+              Text(
+                u.displayName,
+                style: TextStyle(color: u.isActive ? null : Colors.grey),
+              ),
+              _Tag(
+                pretty(u.role),
+                u.role == 'admin' ? Colors.indigo : Colors.teal,
+              ),
+              if (!u.isActive) _Tag(tr('frozen'), Colors.blueGrey),
               if (u.mustChangePassword)
-                const _Tag('temp password', Colors.orange),
-              if (u.hasDevice) const _Tag('phone linked', Colors.green),
-              if (isMe) const Text('(you)', style: TextStyle(color: Colors.grey)),
+                _Tag(tr('temp password'), Colors.orange),
+              if (u.hasDevice) _Tag(tr('phone linked'), Colors.green),
+              if (isMe)
+                Text(tr('(you)'), style: const TextStyle(color: Colors.grey)),
             ],
           ),
           subtitle: subtitle.isEmpty ? null : Text(subtitle),
           trailing: PopupMenuButton<String>(
-            tooltip: 'Actions',
+            tooltip: tr('Actions'),
             onSelected: (action) {
               switch (action) {
                 case 'edit':
@@ -278,29 +302,39 @@ class _UsersPageState extends State<UsersPage> {
               }
             },
             itemBuilder: (_) => [
-              const PopupMenuItem(
+              PopupMenuItem(
                 value: 'edit',
-                child: ListTile(leading: Icon(Icons.edit), title: Text('Edit')),
-              ),
-              const PopupMenuItem(
-                value: 'reset',
                 child: ListTile(
-                    leading: Icon(Icons.lock_reset),
-                    title: Text('Reset password')),
+                  leading: Icon(Icons.edit),
+                  title: Text(tr('Edit')),
+                ),
               ),
+              // the administrator changes their own password from the
+              // account menu (top right) and can never be frozen
+              if (!isAdmin && !isMe)
+                PopupMenuItem(
+                  value: 'reset',
+                  child: ListTile(
+                    leading: Icon(Icons.lock_reset),
+                    title: Text(tr('Reset password')),
+                  ),
+                ),
               if (u.hasDevice)
-                const PopupMenuItem(
+                PopupMenuItem(
                   value: 'device',
                   child: ListTile(
-                      leading: Icon(Icons.phonelink_erase),
-                      title: Text('Reset device')),
+                    leading: Icon(Icons.phonelink_erase),
+                    title: Text(tr('Reset device')),
+                  ),
                 ),
-              if (!isMe)
+              if (!isMe && !isAdmin)
                 PopupMenuItem(
                   value: 'freeze',
                   child: ListTile(
                     leading: Icon(u.isActive ? Icons.ac_unit : Icons.lock_open),
-                    title: Text(u.isActive ? 'Freeze account' : 'Unfreeze account'),
+                    title: Text(
+                      tr(u.isActive ? 'Freeze account' : 'Unfreeze account'),
+                    ),
                   ),
                 ),
             ],
@@ -318,11 +352,11 @@ class _Tag extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Container(
-        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-        decoration: BoxDecoration(
-          color: color.withValues(alpha: 0.12),
-          borderRadius: BorderRadius.circular(12),
-        ),
-        child: Text(text, style: TextStyle(color: color, fontSize: 12)),
-      );
+    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+    decoration: BoxDecoration(
+      color: color.withValues(alpha: 0.12),
+      borderRadius: BorderRadius.circular(12),
+    ),
+    child: Text(text, style: TextStyle(color: color, fontSize: 12)),
+  );
 }

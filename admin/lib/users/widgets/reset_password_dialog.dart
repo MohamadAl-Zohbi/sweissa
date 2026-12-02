@@ -3,6 +3,8 @@ import 'package:flutter/material.dart';
 import '../user_model.dart';
 import '../users_service.dart';
 import 'user_form_dialog.dart';
+import '../../core/i18n.dart';
+import '../../core/error_text.dart';
 
 /// Set a new temporary password for a user. Returns true when done.
 class ResetPasswordDialog extends StatefulWidget {
@@ -14,7 +16,9 @@ class ResetPasswordDialog extends StatefulWidget {
 }
 
 class _ResetPasswordDialogState extends State<ResetPasswordDialog> {
-  final _password = TextEditingController(text: UsersService.generatePassword());
+  final _password = TextEditingController(
+    text: UsersService.generatePassword(),
+  );
   bool _saving = false;
   String? _error;
 
@@ -25,8 +29,9 @@ class _ResetPasswordDialogState extends State<ResetPasswordDialog> {
   }
 
   Future<void> _reset() async {
-    if (_password.text.length < 6) {
-      setState(() => _error = 'At least 6 characters');
+    if (_saving) return; // double click
+    if (_password.text.length < 8) {
+      setState(() => _error = tr('At least 8 characters'));
       return;
     }
     setState(() {
@@ -39,7 +44,7 @@ class _ResetPasswordDialogState extends State<ResetPasswordDialog> {
       await showDialog<void>(
         context: context,
         builder: (_) => CredentialsDialog(
-          title: 'Password reset ✅',
+          title: tr('Password reset ✅'),
           phone: widget.user.phone ?? '',
           password: _password.text,
         ),
@@ -56,7 +61,9 @@ class _ResetPasswordDialogState extends State<ResetPasswordDialog> {
   @override
   Widget build(BuildContext context) {
     return AlertDialog(
-      title: Text('Reset password – ${widget.user.displayName}'),
+      title: Text(
+        tr('Reset password – {name}', {'name': widget.user.displayName}),
+      ),
       content: SizedBox(
         width: 400,
         child: Column(
@@ -65,19 +72,20 @@ class _ResetPasswordDialogState extends State<ResetPasswordDialog> {
             TextField(
               controller: _password,
               decoration: InputDecoration(
-                labelText: 'New temporary password',
-                helperText: 'The user must change it on next login',
+                labelText: tr('New temporary password'),
+                helperText: tr('The user must change it on next login'),
                 suffixIcon: IconButton(
                   icon: const Icon(Icons.refresh),
-                  tooltip: 'Generate',
+                  tooltip: tr('Generate'),
                   onPressed: () => setState(
-                      () => _password.text = UsersService.generatePassword()),
+                    () => _password.text = UsersService.generatePassword(),
+                  ),
                 ),
               ),
             ),
             if (_error != null) ...[
               const SizedBox(height: 12),
-              Text(_error!, style: const TextStyle(color: Colors.red)),
+              ErrorText(_error!),
             ],
           ],
         ),
@@ -85,7 +93,7 @@ class _ResetPasswordDialogState extends State<ResetPasswordDialog> {
       actions: [
         TextButton(
           onPressed: _saving ? null : () => Navigator.pop(context, false),
-          child: const Text('Cancel'),
+          child: Text(tr('Cancel')),
         ),
         ElevatedButton(
           onPressed: _saving ? null : _reset,
@@ -93,8 +101,9 @@ class _ResetPasswordDialogState extends State<ResetPasswordDialog> {
               ? const SizedBox(
                   width: 18,
                   height: 18,
-                  child: CircularProgressIndicator(strokeWidth: 2))
-              : const Text('Reset'),
+                  child: CircularProgressIndicator(strokeWidth: 2),
+                )
+              : Text(tr('Reset')),
         ),
       ],
     );

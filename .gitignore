@@ -1,0 +1,5 @@
+# Private planning files (contain real names, phones and passwords)
+plan/
+
+# Office lock files
+~$*

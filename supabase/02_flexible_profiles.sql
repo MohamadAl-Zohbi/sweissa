@@ -1,3 +1,11 @@
+-- !!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!
+-- OBSOLETE - DO NOT RUN.
+-- This file DROPS public.profiles (all users are lost) and builds a design
+-- (random profiles.id + auth_user_id) that the apps and the "admin-users"
+-- Edge Function no longer use. Everything from 03_admin_users.sql on
+-- expects profiles.id = auth.users.id (the 01_profiles.sql design).
+-- Kept only for history.
+-- !!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!
 -- =====================================================================
 -- 02_flexible_profiles.sql
 -- Rebuilds "profiles" so a profile can exist WITHOUT a login.
