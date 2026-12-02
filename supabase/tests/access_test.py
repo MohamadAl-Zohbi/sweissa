@@ -1414,6 +1414,12 @@ st, t = call("POST", "/auth/v1/token?grant_type=password",
              body={"email": login_email("70000001"), "password": "wrong-password"})
 check("LOGIN: a wrong password is still refused", st >= 400, st)
 sql(f"delete from auth.users where id = '{landline}'")
+foreign = create_user("37063651699")
+code, out = sql(f"select phone from auth.users where id = '{foreign}'")
+check("LOGIN: a foreign number (10+ digits) is kept as it is, not given 961", out == "37063651699", out)
+check("LOGIN: a foreign number typed with + and spaces finds its account",
+      login_email("+370 636 51 699") == "37063651699@app.local", login_email("+370 636 51 699"))
+sql(f"delete from auth.users where id = '{foreign}'")
 
 # ---------------------------------------------------------------- login security (audit)
 def login_full(phone, password=PW):

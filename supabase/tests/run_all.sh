@@ -203,6 +203,14 @@ echo; echo "== 3. 08 must not touch citizens"
 expect_success 08_admin_access.sql "08 runs"
 expect_success 20_rls_speed.sql "20 succeeds (after 08)"
 expect_success 20_rls_speed.sql "20 run again (repeatable)"
+expect_success 24_hardening.sql "24 succeeds"
+expect_success 24_hardening.sql "24 run again (repeatable)"
+[ "$(psql_cmd "select count(*) from pg_proc p where p.pronamespace = 'public'::regnamespace
+               and p.prorettype = 'trigger'::regtype
+               and (has_function_privilege('anon', p.oid, 'execute')
+                    or has_function_privilege('authenticated', p.oid, 'execute'))")" = "0" ]   && pass "24: no trigger function is callable from the apps"   || fail "24: no trigger function is callable from the apps"
+[ "$(psql_cmd "select count(*) from pg_proc p where p.oid in ('public.finance_status(numeric,numeric)'::regprocedure,
+                 'public.set_updated_at()'::regprocedure) and not exists (select 1 from unnest(p.proconfig) c where c like 'search_path=%')")" = "0" ]   && pass "24: functions have a fixed search path"   || fail "24: functions have a fixed search path"
 
 [ "$(psql_cmd "select count(*) from pg_policies
                where (schemaname = 'public' or (schemaname = 'storage' and tablename = 'objects'))
@@ -250,6 +258,14 @@ expect_success 23_account_phones.sql "fresh 23 (2nd run)"
 expect_success 08_admin_access.sql "fresh 08"
 expect_success 20_rls_speed.sql "fresh 20 (1st run)"
 expect_success 20_rls_speed.sql "fresh 20 (2nd run)"
+expect_success 24_hardening.sql "fresh 24 (1st run)"
+expect_success 24_hardening.sql "fresh 24 (2nd run)"
+[ "$(psql_cmd "select count(*) from pg_proc p where p.pronamespace = 'public'::regnamespace
+               and p.prorettype = 'trigger'::regtype
+               and (has_function_privilege('anon', p.oid, 'execute')
+                    or has_function_privilege('authenticated', p.oid, 'execute'))")" = "0" ]   && pass "fresh 24: no trigger function is callable from the apps"   || fail "fresh 24: no trigger function is callable from the apps"
+[ "$(psql_cmd "select count(*) from pg_proc p where p.oid in ('public.finance_status(numeric,numeric)'::regprocedure,
+                 'public.set_updated_at()'::regprocedure) and not exists (select 1 from unnest(p.proconfig) c where c like 'search_path=%')")" = "0" ]   && pass "fresh 24: functions have a fixed search path"   || fail "fresh 24: functions have a fixed search path"
 
 [ "$(psql_cmd "select count(*) from pg_policies
                where (schemaname = 'public' or (schemaname = 'storage' and tablename = 'objects'))

@@ -33,7 +33,7 @@ if [ -z "$(psql_q "select to_regclass('public.municipality_settings')")" ]; then
            "$SQL_DIR/09_citizens.sql" "$SQL_DIR/10_profiles_security.sql" \
            "$SQL_DIR/11_single_admin.sql" "$SQL_DIR/12_archive_freezes_account.sql" \
            "$SQL_DIR/13_citizen_submissions.sql" "$SQL_DIR/14_storage.sql" "$SQL_DIR/15_finance.sql" "$SQL_DIR/16_bulk_generation.sql" "$SQL_DIR/17_request_workflows.sql" "$SQL_DIR/18_staff_links.sql" "$SQL_DIR/19_monthly_fees.sql" "$SQL_DIR/21_overview_summary.sql" "$SQL_DIR/22_account_requests.sql" "$SQL_DIR/23_account_phones.sql" \
-           "$SQL_DIR/08_admin_access.sql" "$SQL_DIR/20_rls_speed.sql"; do
+           "$SQL_DIR/08_admin_access.sql" "$SQL_DIR/20_rls_speed.sql" "$SQL_DIR/24_hardening.sql"; do
     docker exec -i "$DB" psql -U postgres -q -v ON_ERROR_STOP=1 < "$f" >/dev/null 2>&1 \
       || { echo "Failed: $(basename "$f")"; exit 1; }
   done

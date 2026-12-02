@@ -224,6 +224,7 @@ create or replace function public.finance_status(p_total numeric, p_paid numeric
 returns text
 language sql
 immutable
+set search_path = public
 as $$
   select case when coalesce(p_paid, 0) <= 0 then 'unpaid'
               when p_paid >= coalesce(p_total, 0) then 'paid'

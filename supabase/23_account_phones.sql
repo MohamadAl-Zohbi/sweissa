@@ -12,6 +12,9 @@
 --       03222222     -> 9613222222   (local leading 0 dropped)
 --       0096170...   -> 96170...     (leading 00 dropped)
 --       96170123456  -> 96170123456  (already international)
+--       37063651636  -> 37063651636  (10+ digits: already international,
+--                                     e.g. a foreign number; Lebanese
+--                                     numbers are only 7-8 digits)
 --     marked as confirmed (the municipality created the account).
 --   * new accounts and phone changes keep it automatically (trigger),
 --     so the admin-users Edge Function needs no change.
@@ -43,7 +46,7 @@ as $$
   select case
     when d = '' then null
     when d like '00%' then substr(d, 3)
-    when d like '961%' and length(d) >= 10 then d
+    when length(d) >= 10 then d            -- already international (961..., 370...)
     when d like '0%' then '961' || substr(d, 2)
     else '961' || d
   end

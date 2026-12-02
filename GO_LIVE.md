@@ -120,10 +120,11 @@ applied* can be run again safely.
 | 13 | `22_account_requests.sql` | Sign-up requests reviewed by the admin |
 | 14 | `23_account_phones.sql` | Every account gets its real phone; login with any number format |
 | 15 | `08_admin_access.sql` | Admin access to every table (runs late, by design) |
-| 16 | `20_rls_speed.sql` | Faster access rules. **Always last.** |
+| 16 | `20_rls_speed.sql` | Faster access rules |
+| 17 | `24_hardening.sql` | Two small fixes from the Supabase security advisor. **Always last.** |
 
-> If you ever run `08_admin_access.sql` again later, run
-> `20_rls_speed.sql` again right after it.
+> If you ever run `08_admin_access.sql` (or any older file) again later,
+> run `20_rls_speed.sql` and `24_hardening.sql` again right after it.
 
 ### When a file stops
 
@@ -168,6 +169,7 @@ Dashboard → **Authentication**:
 | Setting | Value | Why |
 |---------|-------|-----|
 | Minimum password length | **8** | The same rule as the apps, enforced by the server for everyone |
+| Leaked password protection | **On** (if your plan offers it) | Refuses passwords known from data breaches |
 | Allow new users to sign up | **Off** | People cannot create accounts themselves yet (a second lock next to the database rule). Turn it on only when the WhatsApp sign-up launches. |
 | Rate limits → sign-ins | keep the default (30 per 5 min per IP) | Protection against password guessing |
 | JWT expiry / refresh token rotation | keep the defaults (1 hour, rotation on) | |
