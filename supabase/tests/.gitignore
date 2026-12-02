@@ -1,0 +1,3 @@
+# local Supabase stack used by run_all.sh (Docker volumes, config, keys)
+.local-stack/
+__pycache__/

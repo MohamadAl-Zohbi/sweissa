@@ -8,6 +8,11 @@
 alter table public.profiles
   add column if not exists must_change_password boolean not null default false;
 
+-- 1b) "is_active" flag (false = frozen account). Used by is_admin(),
+--     the admin-users Edge Function and 06 / 07.
+alter table public.profiles
+  add column if not exists is_active boolean not null default true;
+
 -- 2) Only two roles: 'admin' and 'user'
 alter table public.profiles alter column role set default 'user';
 update public.profiles set role = 'user' where role not in ('admin', 'user');

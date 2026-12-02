@@ -2,13 +2,15 @@ import 'dart:math';
 
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import '../core/i18n.dart';
+
 import 'user_model.dart';
 
 /// All Supabase calls for the Users feature.
 ///
 /// Reading the list uses the table directly (allowed for admins by RLS).
-/// Create / edit / reset password / freeze go through the "admin-users"
-/// Edge Function, because they need the secret key on the server.
+/// Create (always for a citizen) / edit / reset password / freeze go
+/// through the "admin-users" Edge Function (needs the secret key).
 class UsersService {
   static SupabaseClient get _client => Supabase.instance.client;
 
@@ -23,7 +25,9 @@ class UsersService {
 
     final s = search.trim().replaceAll(RegExp(r'[,()%]'), '');
     if (s.isNotEmpty) {
-      query = query.or('full_name.ilike.%$s%,phone.ilike.%$s%,email.ilike.%$s%');
+      query = query.or(
+        'full_name.ilike.%$s%,phone.ilike.%$s%,email.ilike.%$s%',
+      );
     }
 
     final rows = await query.order('created_at', ascending: false);
@@ -31,40 +35,24 @@ class UsersService {
   }
 
   // ------------------------------------------------------------- actions
-  static Future<void> createUser({
-    required String fullName,
-    required String phone,
-    required String password,
-    required String role,
-    String? email,
-  }) =>
-      _call({
-        'action': 'create',
-        'full_name': fullName,
-        'phone': phone,
-        'password': password,
-        'role': role,
-        'email': email,
-      });
-
   static Future<void> updateUser({
     required String userId,
     required String fullName,
     required String phone,
-    required String role,
     String? email,
-  }) =>
-      _call({
-        'action': 'update',
-        'user_id': userId,
-        'full_name': fullName,
-        'phone': phone,
-        'role': role,
-        'email': email,
-      });
+  }) => _call({
+    'action': 'update',
+    'user_id': userId,
+    'full_name': fullName,
+    'phone': phone,
+    'email': email,
+  });
 
-  static Future<void> resetPassword(String userId, String password) =>
-      _call({'action': 'reset_password', 'user_id': userId, 'password': password});
+  static Future<void> resetPassword(String userId, String password) => _call({
+    'action': 'reset_password',
+    'user_id': userId,
+    'password': password,
+  });
 
   /// isActive = false -> account is frozen (cannot log in).
   static Future<void> setActive(String userId, bool isActive) =>
@@ -75,11 +63,32 @@ class UsersService {
   static Future<void> resetDevice(String userId) =>
       _client.rpc('admin_reset_device', params: {'p_user_id': userId});
 
-  /// Creates many users. Returns one result per row:
-  /// { phone, ok, error, user_id }
-  static Future<List<Map<String, dynamic>>> bulkCreate(
-      List<Map<String, dynamic>> rows) async {
-    final data = await _call({'action': 'bulk_create', 'rows': rows});
+  /// Creates an app account for a citizen record and links them.
+  /// [phone] defaults to the citizen's phone. Returns the username (phone).
+  static Future<String> createAccountForCitizen({
+    required String citizenId,
+    required String password,
+    String? phone,
+  }) async {
+    final data = await _call({
+      'action': 'create_for_citizen',
+      'citizen_id': citizenId,
+      'password': password,
+      if (phone != null && phone.trim().isNotEmpty) 'phone': phone,
+    });
+    return (data is Map ? data['phone'] : null)?.toString() ?? phone ?? '';
+  }
+
+  /// Creates app accounts for many citizen records (Import citizens).
+  /// items: [{citizen_id, phone, password}]. One result per item:
+  /// { citizen_id, ok, error, user_id, phone }
+  static Future<List<Map<String, dynamic>>> bulkCreateAccountsForCitizens(
+    List<Map<String, dynamic>> items,
+  ) async {
+    final data = await _call({
+      'action': 'bulk_create_for_citizens',
+      'items': items,
+    });
     final results = (data is Map ? data['results'] : null) as List? ?? [];
     return results.cast<Map<String, dynamic>>();
   }
@@ -90,9 +99,13 @@ class UsersService {
     const chunk = 200;
     for (var i = 0; i < phones.length; i += chunk) {
       final part = phones.sublist(
-          i, i + chunk > phones.length ? phones.length : i + chunk);
-      final rows =
-          await _client.from('profiles').select('phone').inFilter('phone', part);
+        i,
+        i + chunk > phones.length ? phones.length : i + chunk,
+      );
+      final rows = await _client
+          .from('profiles')
+          .select('phone')
+          .inFilter('phone', part);
       for (final r in rows) {
         final p = r['phone'];
         if (p is String) found.add(p);
@@ -108,8 +121,12 @@ class UsersService {
       return res.data;
     } on FunctionException catch (e) {
       final d = e.details;
-      if (d is Map && d['error'] != null) throw d['error'].toString();
-      throw 'Server error (${e.status}). Is the "admin-users" function deployed?';
+      // the function's messages are English; shown in the app's language
+      if (d is Map && d['error'] != null) throw tr(d['error'].toString());
+      throw tr(
+        'Server error ({status}). Is the "admin-users" function deployed?',
+        {'status': e.status},
+      );
     }
   }
 
