@@ -10,7 +10,8 @@ Inside (after decrypting):
                  scheduled jobs
   files/<bucket>/<path>   every uploaded file (logo, attachments, proofs...)
   manifest.json  when, row count of every table, size + checksum of every
-                 file - used by the restore check
+                 file, who may do what on every table and function - used
+                 by the restore check
 
 Settings (environment variables - never write them in this file):
   BACKUP_DB_URL       database connection string (required)
@@ -74,14 +75,16 @@ def psql_cmd(db_url: str) -> list[str]:
 
 
 def sql(db_url: str, script: str) -> str:
-    """Runs SQL, returns plain output (no headers, | between columns)."""
+    """Runs SQL, returns plain output (no headers, | between columns).
+    Sent and read as raw bytes: text mode on Windows turns every line break
+    into CRLF, so function code would come back changed."""
     r = subprocess.run(
         psql_cmd(db_url) + ["-X", "-q", "-t", "-A", "-F", "|", "-v", "ON_ERROR_STOP=1"],
-        input=script, capture_output=True, text=True, encoding="utf-8",
+        input=script.encode("utf-8"), capture_output=True,
     )
     if r.returncode != 0:
-        die(f"psql: {r.stderr.strip()[:500]}")
-    return r.stdout
+        die(f"psql: {r.stderr.decode('utf-8', 'replace').strip()[:500]}")
+    return r.stdout.decode("utf-8")
 
 
 def dump(cli: str, db_url: str, out: str, *flags: str) -> None:
@@ -137,7 +140,40 @@ where schemaname in ('public', 'private')
 order by 1 \gexec
 """
 
+# who may do what on every table, view, sequence and function of the app
+# (sorted, so the restore check can compare them exactly). A new Supabase
+# project gives new objects to everyone by default; the restore must end
+# with exactly these permissions, not more.
+PERMS_SQL = r"""
+select k || '|' || (select string_agg(x, ',' order by x) from unnest(acl::text[]) x)
+from (
+  select 'table ' || c.relname as k, coalesce(c.relacl, acldefault('r', c.relowner)) as acl
+  from pg_class c
+  where c.relnamespace = 'public'::regnamespace and c.relkind in ('r', 'p', 'v', 'm', 'f')
+  union all
+  select 'sequence ' || c.relname, coalesce(c.relacl, acldefault('s', c.relowner))
+  from pg_class c
+  where c.relnamespace = 'public'::regnamespace and c.relkind = 'S'
+  union all
+  select 'function ' || p.proname || '(' || pg_get_function_identity_arguments(p.oid) || ')',
+         coalesce(p.proacl, acldefault('f', p.proowner))
+  from pg_proc p
+  where p.pronamespace = 'public'::regnamespace
+) s
+order by 1;
+"""
+
 VAULT_SQL = "select name from vault.secrets order by name;"
+
+
+def read_permissions(db_url: str) -> dict[str, str]:
+    """{'table news': 'anon=r/postgres,...', 'function is_admin()': ...}"""
+    perms = {}
+    for line in sql(db_url, PERMS_SQL).splitlines():
+        if "|" in line:
+            k, acl = line.rsplit("|", 1)
+            perms[k] = acl
+    return perms
 
 
 # ------------------------------------------------------------------- files
@@ -199,19 +235,20 @@ def main() -> None:
         print("2/5 extras: login triggers, file rules, scheduled jobs ...")
         extras = sql(db_url, EXTRAS_SQL)
         vault = [v for v in sql(db_url, VAULT_SQL).splitlines() if v.strip()]
-        with open(os.path.join(root, "extras.sql"), "w", encoding="utf-8") as f:
+        with open(os.path.join(root, "extras.sql"), "w", encoding="utf-8", newline="") as f:
             f.write("-- Run AFTER schema.sql and data.sql.\n")
             if vault:
                 f.write("-- Vault secrets (values are NOT copied - enter them again by hand): "
                         + ", ".join(vault) + "\n")
             f.write(extras)
 
-        print("3/5 row counts ...")
+        print("3/5 row counts + permissions ...")
         counts = {}
         for line in sql(db_url, COUNTS_SQL).splitlines():
             if "|" in line:
                 t, n = line.rsplit("|", 1)
                 counts[t] = int(n)
+        permissions = read_permissions(db_url)
 
         files: list[dict] = []
         if api:
@@ -227,6 +264,7 @@ def main() -> None:
             "files": files,
             "files_skipped": not api,
             "vault_secret_names": vault,
+            "permissions": permissions,
         }
         with open(os.path.join(root, "manifest.json"), "w", encoding="utf-8") as f:
             json.dump(manifest, f, indent=2, ensure_ascii=False)

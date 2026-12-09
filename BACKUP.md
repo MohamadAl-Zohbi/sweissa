@@ -29,7 +29,8 @@ night never deletes older backups.
 logins with their passwords, security rules), our login-table triggers,
 the access rules of uploaded files, the scheduled jobs, every uploaded
 file (logo, ID photos, payment proofs, attachments), and a list with the
-row count of every table and a fingerprint of every file.
+row count of every table, who may use each table and function, and a
+fingerprint of every file.
 
 **What is NOT inside** (keep these somewhere else, see
 [After a full restore](#after-a-full-restore-what-to-set-up-again)):
@@ -138,8 +139,13 @@ python backup/restore.py sweissa-backup-2026-12-09-0030.tar.gz.enc
 - The database part is **all or nothing**: if anything fails, nothing is
   left half-loaded; fix the cause and run it again.
 - It must end with
-  `OK  restore complete: every table and file matches the backup`.
-  Otherwise it lists every table or file that differs.
+  `OK  restore complete: every table, permission and file matches the backup`.
+  Otherwise it lists every table, permission or file that differs.
+- Permissions come back **exactly** as saved: a new project gives the app
+  roles wide default access, so the restore removes that first and then
+  puts back only what the backup had.
+- Backups made before 2026-12-09 have no permission list; for those it
+  prints `permissions: not in this (older) backup - not checked`.
 
 ### After a full restore: what to set up again
 

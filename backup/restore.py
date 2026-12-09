@@ -1,8 +1,9 @@
 """Puts a Sweissa backup (made by backup.py) back into an EMPTY Supabase project.
 
-Steps: check the file's fingerprint -> decrypt -> load roles, structure, data
-and extras in ONE transaction (all or nothing) -> upload the files -> compare
-every table's row count and every file's checksum with the backup's list.
+Steps: check the file's fingerprint -> decrypt -> load roles, structure,
+exact permissions, data and extras in ONE transaction (all or nothing) ->
+upload the files -> compare every table's row count, every file's checksum
+and the permissions of every table and function with the backup's list.
 
 It refuses to touch a database that already has our tables, so it can never
 overwrite a working system. To restore after a disaster: create a new
@@ -28,6 +29,7 @@ import hashlib
 import json
 import mimetypes
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -38,7 +40,7 @@ import urllib.request
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import backup  # noqa: E402
-from backup import COUNTS_SQL, FORMAT_VERSION, env, sql  # noqa: E402
+from backup import COUNTS_SQL, FORMAT_VERSION, env, read_permissions, sql  # noqa: E402
 
 backup.FAIL_PREFIX = "RESTORE FAILED"
 
@@ -93,12 +95,28 @@ def drop_empty_copies(data_sql: str) -> str:
     i = 0
     while i < len(lines):
         if (lines[i].startswith("COPY ") and i + 1 < len(lines)
-                and lines[i + 1] == "\\."):
+                and lines[i + 1].rstrip("\r") == "\\."):
             i += 2
             continue
         out.append(lines[i])
         i += 1
     return "\n".join(out)
+
+
+_PERMISSION_LINE = re.compile(r'^(GRANT|REVOKE) .* ON (TABLE|SEQUENCE|FUNCTION) "public"\.')
+
+
+def exact_permissions(schema_sql: str) -> str:
+    """A new project gives every new table and function to everyone (its
+    default privileges). The dump only lists what WAS granted, so the apps'
+    roles first lose everything, then get back exactly the saved grants."""
+    saved = [line for line in schema_sql.split("\n") if _PERMISSION_LINE.match(line)]
+    return "\n".join([
+        "revoke all on all tables    in schema public from anon, authenticated, service_role;",
+        "revoke all on all sequences in schema public from anon, authenticated, service_role;",
+        "revoke all on all functions in schema public from anon, authenticated, service_role;",
+        *saved,
+    ])
 
 
 def check_files_in_backup(root: str, manifest: dict) -> None:
@@ -138,6 +156,18 @@ def verify(db_url: str, api: str, key: str, manifest: dict) -> int:
             print(f"    TABLE {t}: backup {n} rows, restored {now.get(t)}")
             problems += 1
     print(f"    tables: {len(manifest['tables']) - problems}/{len(manifest['tables'])} match")
+    saved = manifest.get("permissions")
+    if saved is None:
+        print("    permissions: not in this (older) backup - not checked")
+    else:
+        restored = read_permissions(db_url)
+        wrong = sorted(k for k in set(saved) | set(restored) if saved.get(k) != restored.get(k))
+        for k in wrong[:10]:
+            print(f"    PERMISSIONS {k}: backup {saved.get(k)!r}, restored {restored.get(k)!r}")
+        if len(wrong) > 10:
+            print(f"    ... and {len(wrong) - 10} more")
+        print(f"    permissions: {len(saved) - len(wrong)}/{len(saved)} match")
+        problems += len(wrong)
     if manifest["files"] and api:
         bad = 0
         for f in manifest["files"]:
@@ -193,13 +223,15 @@ def main() -> None:
                     "Restore only into a NEW, empty project - never over a working one.")
 
             print("3/5 load roles, structure, data, extras (all or nothing) ...")
-            parts = [open(os.path.join(root, f), encoding="utf-8").read()
+            # newline="": keep line breaks exactly as saved (CRLF in function code too)
+            parts = [open(os.path.join(root, f), encoding="utf-8", newline="").read()
                      for f in ("roles.sql", "schema.sql", "data.sql", "extras.sql")]
             script = "\n".join([
                 "\\set ON_ERROR_STOP on",
                 "begin;",
                 parts[0],
                 parts[1],
+                exact_permissions(parts[1]),
                 # rows go in exactly as saved: no triggers, no key-order checks
                 "set session_replication_role = replica;",
                 drop_empty_copies(parts[2]),
@@ -223,7 +255,7 @@ def main() -> None:
         problems = verify(db_url, api, key, manifest)
         if problems:
             die(f"{problems} difference(s) - see above")
-        print("OK  restore complete: every table and file matches the backup")
+        print("OK  restore complete: every table, permission and file matches the backup")
         if manifest.get("vault_secret_names"):
             print("    NOTE: enter these vault secrets again by hand: "
                   + ", ".join(manifest["vault_secret_names"]))
