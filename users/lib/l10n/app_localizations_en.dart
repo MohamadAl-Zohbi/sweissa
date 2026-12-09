@@ -1596,4 +1596,11 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get phoneInvalid =>
       'This number does not look right. Check the country code and the number.';
+
+  @override
+  String get tileAfterApproval => 'After approval';
+
+  @override
+  String get tileLockedMessage =>
+      'This service opens once the municipality approves your account.';
 }

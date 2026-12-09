@@ -794,5 +794,7 @@
   "phoneCountry": "Country code",
   "phoneSearchCountry": "Search for a country or code",
   "phoneNoCountry": "No country found",
-  "phoneInvalid": "This number does not look right. Check the country code and the number."
+  "phoneInvalid": "This number does not look right. Check the country code and the number.",
+  "tileAfterApproval": "After approval",
+  "tileLockedMessage": "This service opens once the municipality approves your account."
 }

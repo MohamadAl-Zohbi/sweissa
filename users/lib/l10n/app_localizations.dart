@@ -2893,6 +2893,18 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'This number does not look right. Check the country code and the number.'**
   String get phoneInvalid;
+
+  /// No description provided for @tileAfterApproval.
+  ///
+  /// In en, this message translates to:
+  /// **'After approval'**
+  String get tileAfterApproval;
+
+  /// No description provided for @tileLockedMessage.
+  ///
+  /// In en, this message translates to:
+  /// **'This service opens once the municipality approves your account.'**
+  String get tileLockedMessage;
 }
 
 class _AppLocalizationsDelegate

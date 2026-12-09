@@ -1571,4 +1571,11 @@ class AppLocalizationsAr extends AppLocalizations {
   @override
   String get phoneInvalid =>
       'يبدو أن هذا الرقم غير صحيح. تحقّق من رمز الدولة والرقم.';
+
+  @override
+  String get tileAfterApproval => 'بعد الموافقة';
+
+  @override
+  String get tileLockedMessage =>
+      'تُفتح هذه الخدمة بعد موافقة البلدية على حسابك.';
 }

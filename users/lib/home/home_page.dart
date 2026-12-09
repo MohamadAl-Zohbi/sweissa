@@ -40,13 +40,37 @@ class _HomePageState extends State<HomePage> {
   int _refreshes = 0; // pull-to-refresh also reloads the account card
   late final StreamSubscription<AuthState> _authSub;
 
+  /// Logged in but not (yet) a verified citizen: the citizen-only tiles are
+  /// shown locked. The database refuses those services anyway; this only
+  /// says it before the person opens them. False until known.
+  bool _notVerified = false;
+  int _verifyCheck = 0;
+
+  Future<void> _checkVerified() async {
+    final check = ++_verifyCheck;
+    var notVerified = false;
+    if (AuthService.isLoggedIn) {
+      try {
+        final id = await Supabase.instance.client.rpc('my_citizen_id');
+        notVerified = id == null;
+      } catch (_) {
+        notVerified = false; // unknown: leave the tiles open
+      }
+    }
+    if (mounted && check == _verifyCheck && notVerified != _notVerified) {
+      setState(() => _notVerified = notVerified);
+    }
+  }
+
   @override
   void initState() {
     super.initState();
     _newsFuture = NewsService.latest(limit: 3);
+    _checkVerified();
     // Rebuild the header when the user logs in / out.
     _authSub = AuthService.onAuthStateChange.listen((_) {
       if (mounted) setState(() {});
+      _checkVerified();
     });
     // Already logged in from a previous session? Remind them if needed.
     WidgetsBinding.instance.addPostFrameCallback((_) => _checkPassword());
@@ -68,6 +92,7 @@ class _HomePageState extends State<HomePage> {
   Future<void> _reload() async {
     final future = NewsService.latest(limit: 3);
     Branding.load(); // the admin may have changed the logo
+    _checkVerified(); // the admin may have approved the account meanwhile
     setState(() {
       _newsFuture = future;
       _refreshes++;
@@ -91,7 +116,21 @@ class _HomePageState extends State<HomePage> {
     await Navigator.of(context).push(MaterialPageRoute(builder: (_) => page));
   }
 
-  void _openService(Widget page, bool needsLogin) {
+  void _openService(_Service s) {
+    if (s.needsCitizen && _notVerified) {
+      ScaffoldMessenger.of(context)
+        ..hideCurrentSnackBar()
+        ..showSnackBar(
+          SnackBar(
+            content: Text(AppLocalizations.of(context).tileLockedMessage),
+          ),
+        );
+      return;
+    }
+    _open(s.page, s.needsLogin);
+  }
+
+  void _open(Widget page, bool needsLogin) {
     if (needsLogin) {
       _openProtected(page);
     } else {
@@ -227,12 +266,14 @@ class _HomePageState extends State<HomePage> {
                   const MyReportsPage(),
                   AppColors.services[3],
                 ),
+                // verified citizens only (locked while the account waits)
                 _Service(
                   Icons.account_balance_wallet_outlined,
                   t.myMoney,
                   t.myMoneySubtitle,
                   const MyMoneyPage(),
                   AppColors.services[4],
+                  needsCitizen: true,
                 ),
                 _Service(
                   Icons.description_outlined,
@@ -240,6 +281,7 @@ class _HomePageState extends State<HomePage> {
                   t.papersSubtitle,
                   const PapersPage(),
                   AppColors.services[5],
+                  needsCitizen: true,
                 ),
                 _Service(
                   Icons.event_available,
@@ -247,6 +289,7 @@ class _HomePageState extends State<HomePage> {
                   t.appointmentsSubtitle,
                   const AppointmentsPage(),
                   AppColors.services[6],
+                  needsCitizen: true,
                 ),
                 _Service(
                   Icons.person_outline,
@@ -361,8 +404,8 @@ class _HomePageState extends State<HomePage> {
                                       locked:
                                           s.needsLogin &&
                                           !AuthService.isLoggedIn,
-                                      onTap: () =>
-                                          _openService(s.page, s.needsLogin),
+                                      waiting: s.needsCitizen && _notVerified,
+                                      onTap: () => _openService(s),
                                     ),
                                   ),
                               ],
@@ -439,6 +482,7 @@ class _Service {
   final Widget page;
   final Color color;
   final bool needsLogin;
+  final bool needsCitizen; // only for verified citizens
 
   const _Service(
     this.icon,
@@ -447,6 +491,7 @@ class _Service {
     this.page,
     this.color, {
     this.needsLogin = true,
+    this.needsCitizen = false,
   });
 }
 
@@ -455,11 +500,13 @@ class _ServiceTile extends StatefulWidget {
   final _Service service;
   final VoidCallback onTap;
   final bool locked; // guest: a small lock says "log in first"
+  final bool waiting; // not verified yet: grey, lock, "After approval"
 
   const _ServiceTile({
     required this.service,
     required this.onTap,
     this.locked = false,
+    this.waiting = false,
   });
 
   @override
@@ -472,7 +519,18 @@ class _ServiceTileState extends State<_ServiceTile> {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final s = widget.service;
+    final t = AppLocalizations.of(context);
+    final waiting = widget.waiting;
+    // grey while the account waits for approval
+    final s = waiting
+        ? _Service(
+            widget.service.icon,
+            widget.service.title,
+            t.tileAfterApproval,
+            widget.service.page,
+            AppColors.textMuted,
+          )
+        : widget.service;
 
     return MouseRegion(
       onEnter: (_) => setState(() => _hover = true),
@@ -526,7 +584,7 @@ class _ServiceTileState extends State<_ServiceTile> {
                           child: Icon(s.icon, color: Colors.white, size: 24),
                         ),
                         const Spacer(),
-                        if (widget.locked)
+                        if (widget.locked || waiting)
                           Container(
                             padding: const EdgeInsets.all(5),
                             decoration: BoxDecoration(
@@ -550,6 +608,7 @@ class _ServiceTileState extends State<_ServiceTile> {
                       style: theme.textTheme.titleSmall?.copyWith(
                         fontWeight: FontWeight.bold,
                         fontSize: 15,
+                        color: waiting ? AppColors.textMuted : null,
                       ),
                     ),
                     const SizedBox(height: 2),
