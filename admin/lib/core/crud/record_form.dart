@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import '../app_theme.dart';
 import '../storage_service.dart';
 import '../validators.dart';
 import 'crud_service.dart';
@@ -35,10 +36,11 @@ class RecordFormDialog extends StatelessWidget {
   Widget build(BuildContext context) {
     return Dialog(
       insetPadding: const EdgeInsets.all(16),
+      clipBehavior: Clip.antiAlias,
       child: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: 720, maxHeight: 780),
+        constraints: const BoxConstraints(maxWidth: 760, maxHeight: 820),
         child: Padding(
-          padding: const EdgeInsets.all(20),
+          padding: EdgeInsets.zero,
           child: RecordForm(
             resource: resource,
             row: row,
@@ -326,26 +328,59 @@ class _RecordFormState extends State<RecordForm> {
   }
 
   // ----------------------------------------------------------------- UI
+  Widget _grid(List<Field> fields) => LayoutBuilder(
+    builder: (context, c) {
+      final twoCols = c.maxWidth >= 560;
+      final half = twoCols ? (c.maxWidth - 16) / 2 : c.maxWidth;
+      return Wrap(
+        spacing: 16,
+        runSpacing: 20,
+        children: [
+          for (final f in fields)
+            SizedBox(
+              width: f.type == FieldType.multiline || f.type == FieldType.file
+                  ? c.maxWidth
+                  : half,
+              child: _fieldWidget(f),
+            ),
+        ],
+      );
+    },
+  );
+
+  Widget _groupTitle(FieldGroup g) => Padding(
+    padding: const EdgeInsets.only(bottom: 14),
+    child: Row(
+      children: [
+        Icon(g.icon, size: 18, color: AppColors.primary),
+        const SizedBox(width: 8),
+        Text(
+          tr(g.title),
+          style: Theme.of(context).textTheme.titleSmall?.copyWith(
+            fontWeight: FontWeight.w700,
+            color: AppColors.primary,
+          ),
+        ),
+        const SizedBox(width: 10),
+        const Expanded(child: Divider(color: AppColors.border)),
+      ],
+    ),
+  );
+
   @override
   Widget build(BuildContext context) {
+    final groups = r.grouped(_fields);
     final form = Form(
       key: _formKey,
-      child: LayoutBuilder(
-        builder: (context, c) {
-          final twoCols = c.maxWidth >= 560;
-          final half = twoCols ? (c.maxWidth - 16) / 2 : c.maxWidth;
-          return Wrap(
-            spacing: 16,
-            runSpacing: 16,
-            children: [
-              for (final f in _fields)
-                SizedBox(
-                  width: f.type == FieldType.multiline ? c.maxWidth : half,
-                  child: _fieldWidget(f),
-                ),
-            ],
-          );
-        },
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          for (final (i, g) in groups.indexed) ...[
+            if (i > 0) const SizedBox(height: 26),
+            if (g.group != null) _groupTitle(g.group!),
+            _grid(g.fields),
+          ],
+        ],
       ),
     );
 
@@ -353,11 +388,11 @@ class _RecordFormState extends State<RecordForm> {
       mainAxisAlignment: MainAxisAlignment.end,
       children: [
         if (widget.onCancel != null)
-          TextButton(
+          OutlinedButton(
             onPressed: _saving ? null : widget.onCancel,
             child: Text(tr('Cancel')),
           ),
-        const SizedBox(width: 8),
+        const SizedBox(width: 10),
         FilledButton.icon(
           icon: _saving
               ? const SizedBox(
@@ -365,7 +400,7 @@ class _RecordFormState extends State<RecordForm> {
                   height: 16,
                   child: CircularProgressIndicator(strokeWidth: 2),
                 )
-              : const Icon(Icons.save),
+              : Icon(_isNew ? Icons.add : Icons.check),
           label: Text(tr(_isNew ? 'Create' : 'Save')),
           onPressed: _saving ? null : _save,
         ),
@@ -386,26 +421,89 @@ class _RecordFormState extends State<RecordForm> {
       );
     }
 
+    final hasRequired = _fields.any((f) => f.required);
     return Column(
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Text(
-          tr(_isNew ? 'New {item}' : 'Edit {item}', {
-            'item': low(tr(r.singular)),
-          }),
-          style: Theme.of(context).textTheme.titleLarge,
+        // header: icon, title, what * means, close
+        Padding(
+          padding: const EdgeInsetsDirectional.fromSTEB(24, 20, 12, 16),
+          child: Row(
+            children: [
+              Container(
+                width: 42,
+                height: 42,
+                decoration: BoxDecoration(
+                  gradient: AppColors.heroGradient,
+                  borderRadius: BorderRadius.circular(12),
+                ),
+                child: Icon(
+                  _isNew ? Icons.add : Icons.edit_outlined,
+                  color: Colors.white,
+                  size: 22,
+                ),
+              ),
+              const SizedBox(width: 14),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      _isNew
+                          ? tr('New {item}', {'item': low(tr(r.singular))})
+                          : tr('Edit {item}', {'item': low(tr(r.singular))}),
+                      style: Theme.of(context).textTheme.titleLarge?.copyWith(
+                        fontWeight: FontWeight.bold,
+                      ),
+                    ),
+                    if (!_isNew && widget.row != null)
+                      Text(
+                        r.titleOf(widget.row!),
+                        style: const TextStyle(color: AppColors.textMuted),
+                      )
+                    else if (hasRequired)
+                      Text(
+                        tr('Fields marked * are required.'),
+                        style: const TextStyle(
+                          color: AppColors.textMuted,
+                          fontSize: 13,
+                        ),
+                      ),
+                  ],
+                ),
+              ),
+              IconButton(
+                tooltip: tr('Close'),
+                icon: const Icon(Icons.close),
+                onPressed: _saving ? null : widget.onCancel,
+              ),
+            ],
+          ),
         ),
-        const SizedBox(height: 16),
+        const Divider(height: 1),
         Flexible(
           child: SingleChildScrollView(
-            padding: const EdgeInsets.only(top: 4),
+            padding: const EdgeInsets.fromLTRB(24, 22, 24, 24),
             child: form,
           ),
         ),
-        error,
-        const SizedBox(height: 16),
-        actions,
+        // footer: always visible, also on long forms
+        Container(
+          padding: const EdgeInsets.fromLTRB(24, 12, 24, 16),
+          decoration: const BoxDecoration(
+            color: AppColors.background,
+            border: Border(top: BorderSide(color: AppColors.border)),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              error,
+              if (_error != null) const SizedBox(height: 10),
+              actions,
+            ],
+          ),
+        ),
       ],
     );
   }
@@ -415,8 +513,10 @@ class _RecordFormState extends State<RecordForm> {
         labelText: f.required ? '${tr(f.label)} *' : tr(f.label),
         helperText: f.hint == null ? null : tr(f.hint!),
         helperMaxLines: 2,
-        border: const OutlineInputBorder(),
-        isDense: true,
+        // the label always sits above the box: every field looks the same
+        floatingLabelBehavior: FloatingLabelBehavior.always,
+        hintText: f.type == FieldType.choice ? null : '',
+        contentPadding: const EdgeInsets.fromLTRB(14, 16, 14, 14),
         suffixIcon: suffix,
         errorText: errorText,
       );
@@ -452,11 +552,22 @@ class _RecordFormState extends State<RecordForm> {
 
     switch (f.type) {
       case FieldType.boolean:
-        return SwitchListTile(
-          contentPadding: EdgeInsets.zero,
-          title: Text(tr(f.label)),
-          value: _values[f.name] == true,
-          onChanged: locked ? null : (v) => setState(() => _values[f.name] = v),
+        return Container(
+          decoration: BoxDecoration(
+            color: Colors.white,
+            borderRadius: BorderRadius.circular(12),
+            border: Border.all(color: AppColors.border, width: 1.3),
+          ),
+          child: SwitchListTile(
+            dense: true,
+            contentPadding: const EdgeInsetsDirectional.only(start: 14, end: 6),
+            title: Text(tr(f.label)),
+            subtitle: f.hint == null ? null : Text(tr(f.hint!)),
+            value: _values[f.name] == true,
+            onChanged: locked
+                ? null
+                : (v) => setState(() => _values[f.name] = v),
+          ),
         );
 
       case FieldType.choice:

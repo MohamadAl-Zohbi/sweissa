@@ -16,6 +16,8 @@ import urllib.error
 import urllib.parse
 import urllib.request
 
+sys.stdout.reconfigure(encoding="utf-8")  # Arabic in the details
+
 API = os.environ.get("SUPABASE_URL", "http://127.0.0.1:54321")
 ANON = os.environ.get("SUPABASE_ANON_KEY")
 SERVICE = os.environ.get("SUPABASE_SERVICE_ROLE_KEY")
@@ -341,26 +343,26 @@ check("SUBMIT: a citizen can submit a complaint for their own record",
       st == 201 and my_complaint.get("status") == "pending", (st, rows))
 st, rows = call("POST", "/rest/v1/citizen_suggestions", tok["citizen"], prefer=R, body={
     "citizen_id": ME, "title": "More trees", "description": "Plant trees on Main road"})
-check("SUBMIT: a citizen can submit a suggestion for their own record",
-      st == 201 and first(rows).get("status") == "open", (st, rows))
+check("SUBMIT: suggestions are NOT open to citizens (only problem reports)",
+      st in (401, 403), (st, rows))
 
 st, body = call("POST", "/rest/v1/complaints", tok["citizen"], body={
-    "citizen_id": OTHER, "title": "Fake", "description": "In someone else's name"})
+    "citizen_id": OTHER, "title": "Fake report", "description": "In someone else's name"})
 check("SUBMIT: cannot submit in another citizen's name", st in (401, 403), (st, body))
 st, body = call("POST", "/rest/v1/complaints", tok["citizen"], body={
-    "title": "No citizen", "description": "No citizen_id"})
+    "title": "No citizen", "description": "No citizen_id given"})
 check("SUBMIT: cannot submit without a citizen record", st in (401, 403), (st, body))
 st, body = call("POST", "/rest/v1/complaints", tok["citizen"], body={
-    "citizen_id": ME, "title": "x", "description": "x", "status": "resolved"})
+    "citizen_id": ME, "title": "Test report", "description": "Some description", "status": "resolved"})
 check("SUBMIT: cannot set the status of a complaint", st >= 400, (st, body))
 st, body = call("POST", "/rest/v1/complaints", tok["citizen"], body={
-    "citizen_id": ME, "title": "x", "description": "x", "assigned_to": ids["citizen"]})
+    "citizen_id": ME, "title": "Test report", "description": "Some description", "assigned_to": ids["citizen"]})
 check("SUBMIT: cannot assign a complaint", st in (401, 403), (st, body))
 st, body = call("POST", "/rest/v1/complaints", tok["citizen"], body={
-    "citizen_id": ME, "title": "x", "description": "x", "resolution": "done"})
+    "citizen_id": ME, "title": "Test report", "description": "Some description", "resolution": "done"})
 check("SUBMIT: cannot write the resolution", st in (401, 403), (st, body))
 st, body = call("POST", "/rest/v1/citizen_suggestions", tok["citizen"], body={
-    "citizen_id": ME, "title": "x", "description": "x", "admin_response": "ok"})
+    "citizen_id": ME, "title": "Test report", "description": "Some description", "admin_response": "ok"})
 check("SUBMIT: cannot write the admin response of a suggestion", st in (401, 403), (st, body))
 
 st, rows = call("GET", "/rest/v1/complaints", tok["citizen"])
@@ -380,14 +382,77 @@ st, rows = call("GET", "/rest/v1/complaints", tok["admin"])
 check("SUBMIT: the administrator sees all complaints", st == 200 and len(rows) >= 2, (st, len(rows or [])))
 
 st, body = call("POST", "/rest/v1/complaints", tok["frozen_citizen"], body={
-    "citizen_id": frozen_cit.get("id"), "title": "x", "description": "x"})
+    "citizen_id": frozen_cit.get("id"), "title": "Test report", "description": "Some description"})
 check("SUBMIT: a FROZEN citizen cannot submit", st in (401, 403), (st, body))
 st, body = call("POST", "/rest/v1/complaints", tok["newbie"], body={
-    "citizen_id": ME, "title": "x", "description": "x"})
+    "citizen_id": ME, "title": "Test report", "description": "Some description"})
 check("SUBMIT: an account without a citizen record cannot submit", st in (401, 403), (st, body))
 st, body = call("POST", "/rest/v1/complaints", body={
-    "citizen_id": ME, "title": "x", "description": "x"})
-check("SUBMIT: a guest cannot submit", st in (401, 403), (st, body))
+    "citizen_id": ME, "title": "Test report", "description": "Some description"})
+check("SUBMIT: a guest cannot submit in a citizen's name", st in (401, 403), (st, body))
+
+# ---- guests report a problem (13_citizen_submissions.sql) ----
+GUEST_URL = "/rest/v1/complaints"
+gbody = lambda **kw: {"title": "Broken street light", "description": "The lamp near the school is off",
+                      "category": "electricity", "from_guest": True, **kw}
+st, body = call("POST", GUEST_URL, body=gbody(reporter_phone="+961 71 23 45 67"))
+check("GUEST: a guest can report a problem (optional phone)", st == 201, (st, body))
+code, out = sql("select from_guest, citizen_id is null, reporter_phone, length(reporter_ip_hash), "
+                "reporter_ip_hash like '%.%' from public.complaints where title = 'Broken street light' "
+                "order by created_at desc limit 1")
+check("GUEST: stored as 'unregistered', no citizen, phone cleaned, IP only scrambled",
+      out == "t|t|+96171234567|64|f", out)
+st, body = call("POST", GUEST_URL, body=gbody(title="No"))
+check("GUEST: a title under 3 characters is refused", st >= 400, (st, body))
+st, body = call("POST", GUEST_URL, body=gbody(reporter_phone="12"))
+check("GUEST: an invalid phone is refused", st >= 400, (st, body))
+st, body = call("POST", GUEST_URL, body=gbody(status="resolved"))
+check("GUEST: a guest cannot set the status", st >= 400, (st, body))
+st, body = call("POST", GUEST_URL, body=gbody(resolution="done"))
+check("GUEST: a guest cannot write the answer", st >= 400, (st, body))
+st, body = call("POST", GUEST_URL, body=gbody(attachment_url="private-files/complaints/x.jpg"))
+check("GUEST: a guest cannot attach a file", st >= 400, (st, body))
+st, body = call("POST", GUEST_URL, body={"title": "Not marked", "description": "No guest flag given"})
+check("GUEST: a report without the guest mark is refused", st >= 400, (st, body))
+st, rows = call("GET", GUEST_URL)
+check("GUEST: a guest cannot read any report", st >= 400 or rows == [], (st, rows))
+st, body = call("POST", GUEST_URL, tok["newbie"], body=gbody(title="From a non-verified account"))
+check("GUEST: a logged-in but NOT verified account reports as unregistered", st == 201, (st, body))
+st, body = call("POST", GUEST_URL, tok["citizen"], body=gbody(title="Verified as guest"))
+check("GUEST: a verified citizen cannot hide as unregistered", st in (401, 403), (st, body))
+st, body = call("POST", GUEST_URL, body=gbody(title="Third guest report"))
+check("GUEST: third report from this connection is accepted", st == 201, (st, body))
+st, body = call("POST", GUEST_URL, body=gbody(title="Fourth guest report"))
+check("GUEST: a fourth report from the same connection within 24 h is refused",
+      st >= 400 and "Too many reports" in json.dumps(body), (st, body))
+
+# ---- a verified citizen: photo in his own folder, daily limit ----
+CU = ids["citizen"]
+PTAG = str(int(time.time()))[-6:]
+png = b"\x89PNG\r\n\x1a\n" + b"0" * 200
+st, body = upload(tok["citizen"], "private-files", f"complaints/c/{CU}/{PTAG}.png", png, "image/png")
+check("PHOTO: a citizen uploads a photo into his own folder", st in (200, 201), (st, body))
+st, body = upload(tok["citizen"], "private-files", f"complaints/c/{ids['newbie']}/{PTAG}.png", png, "image/png")
+check("PHOTO: ... not into another person's folder", st >= 400, (st, body))
+st, body = upload(tok["citizen"], "private-files", f"complaints/c/{CU}/{PTAG}.pdf", b"%PDF-1.4", "application/pdf")
+check("PHOTO: ... only images (no PDF)", st >= 400, (st, body))
+st, body = upload(None, "private-files", f"complaints/c/{CU}/{PTAG}-g.png", png, "image/png")
+check("PHOTO: a guest cannot upload", st >= 400, (st, body))
+st, rows = call("POST", "/rest/v1/complaints", tok["citizen"], prefer=R, body={
+    "citizen_id": ME, "title": "Pothole with photo", "description": "See the picture",
+    "attachment_url": f"private-files/complaints/c/{CU}/{PTAG}.png"})
+check("PHOTO: a report can point to his own photo", st == 201, (st, rows))
+st, body = call("POST", "/rest/v1/complaints", tok["citizen"], body={
+    "citizen_id": ME, "title": "Other photo", "description": "Someone else's file",
+    "attachment_url": f"private-files/complaints/c/{ids['newbie']}/x.png"})
+check("PHOTO: ... but not to someone else's file", st in (401, 403), (st, body))
+sql(f"insert into public.complaints (citizen_id, title, description, created_at) "
+    f"select '{ME}', 'Limit test ' || g, 'Filling the daily limit', now() from generate_series(1, 10) g")
+st, body = call("POST", "/rest/v1/complaints", tok["citizen"], body={
+    "citizen_id": ME, "title": "Eleventh report", "description": "Over the daily limit"})
+check("LIMIT: a citizen can send at most 10 reports per 24 h",
+      st >= 400 and "at most 10" in json.dumps(body), (st, body))
+sql(f"delete from public.complaints where title like 'Limit test %' and citizen_id = '{ME}'")
 
 # ======================================================================
 # PART 2c - file uploads (14_storage.sql)
@@ -784,6 +849,60 @@ check("OVERVIEW: guests cannot read money still owed", st >= 400, (st, body))
 st, body = call("POST", "/rest/v1/rpc/overview_activity", body={"p_from": "2026-01-01"})
 check("OVERVIEW: guests cannot read the activity counts", st >= 400, (st, body))
 
+# my_household() for the users app (25_my_household.sql)
+sql(f"update public.households set notes = 'INTERNAL NOTE {TAG}', address = 'Street {TAG}' where id = '{H1}'")
+st, rows = call("POST", "/rest/v1/rpc/my_household", tok["citizen"], body={})
+check("HOUSEHOLD: the head sees his household (number, address)",
+      st == 200 and any(r.get("household_number") == f"T{TAG}-H1" and r.get("address") == f"Street {TAG}" for r in rows),
+      (st, rows))
+check("HOUSEHOLD: ... only his own household, never another one",
+      st == 200 and all(r.get("household_number") != f"T{TAG}-H2" for r in rows), rows)
+check("HOUSEHOLD: ... and never the internal notes",
+      st == 200 and all("notes" not in r for r in rows) and f"INTERNAL NOTE {TAG}" not in json.dumps(rows), rows)
+st, rows = call("POST", "/rest/v1/rpc/my_household", tok["frozen_citizen"], body={})
+check("HOUSEHOLD: a frozen account gets nothing", st == 200 and rows == [], (st, rows))
+st, body = call("POST", "/rest/v1/rpc/my_household", body={})
+check("HOUSEHOLD: guests cannot call my_household", st >= 400, (st, body))
+
+# every member sees his household (25): a member who is NOT the head
+code, _ = sql(f"select 1")
+mem_id = create_user("70000019")
+MEM = first(call("POST", "/rest/v1/citizens", A, prefer=R, body={
+    "full_name": f"Member {TAG}", "profile_id": mem_id, "household_id": H1,
+    "household_role": "child"})[1]).get("id")
+mem_tok = login("70000019")
+st, rows = call("POST", "/rest/v1/rpc/my_household", mem_tok, body={})
+check("HOUSEHOLD: a member (not the head) sees his household",
+      st == 200 and len(rows) == 1 and rows[0].get("household_number") == f"T{TAG}-H1"
+      and rows[0].get("my_role") == "child" and rows[0].get("i_am_head") is False, (st, rows))
+st, rows = call("POST", "/rest/v1/rpc/my_household", tok["citizen"], body={})
+check("HOUSEHOLD: the head sees he is the head (role head)",
+      st == 200 and rows and rows[0].get("i_am_head") is True and rows[0].get("my_role") == "head", (st, rows))
+st, rows = call("POST", "/rest/v1/rpc/my_household_members", mem_tok, body={})
+names = [r.get("full_name") for r in rows] if st == 200 else []
+check("HOUSEHOLD: members see the names of their household's members (head first)",
+      st == 200 and len(rows) == 2 and rows[0].get("is_head") is True and f"Member {TAG}" in names, (st, rows))
+check("HOUSEHOLD: ... and nothing else about them (only name and relation)",
+      st == 200 and all(set(r) == {"full_name", "household_role", "is_head", "is_me"} for r in rows), rows)
+st, rows = call("POST", "/rest/v1/rpc/my_household_members", tok["newbie"], body={})
+check("HOUSEHOLD: an account without a citizen record gets no members", st == 200 and rows == [], (st, rows))
+st, body = call("POST", "/rest/v1/rpc/my_household_members", body={})
+check("HOUSEHOLD: guests cannot list members", st >= 400, (st, body))
+st, body = call("PATCH", f"/rest/v1/citizens?id=eq.{ME}", A, body={"household_id": H2})
+check("HOUSEHOLD: the head cannot be moved out of his household",
+      st >= 400 and "head of household" in json.dumps(body), (st, body))
+st, body = call("PATCH", f"/rest/v1/households?id=eq.{H2}", A, body={"head_of_household": ME})
+check("HOUSEHOLD: a person living in another household cannot become head here",
+      st >= 400 and "lives in household" in json.dumps(body), (st, body))
+st, body = call("PATCH", f"/rest/v1/households?id=eq.{H1}", A, body={"head_of_household": MEM})
+code, out = sql(f"select household_role from public.citizens where id = '{MEM}' union all "
+                f"select coalesce(household_role, '-') from public.citizens where id = '{ME}'")
+check("HOUSEHOLD: changing the head: new head gets role head, old head keeps living there",
+      st in (200, 204) and out.splitlines() == ["head", "-"], (st, body, out))
+call("PATCH", f"/rest/v1/households?id=eq.{H1}", A, body={"head_of_household": ME})
+sql(f"update public.citizens set archived_at = now(), archive_reason = 'test data', profile_id = null "
+    f"where id = '{MEM}'")
+
 # monthly fees (19_monthly_fees.sql)
 MON = dict(p_fee_name=FEE, p_year=2027, p_amount=10, p_currency="USD", p_target="households")
 month_of = lambda m: int(sql(f"select count(*) from public.annual_fees where fee_name = '{FEE}' "
@@ -1146,7 +1265,7 @@ h_tok = login("71000020", "Temp-123")
 st, mine = call("POST", "/rest/v1/rpc/my_citizen_record", h_tok, body={})
 check("EDGE: before the password change the citizen sees no record", st == 200 and mine == [], mine)
 st, body = call("POST", "/rest/v1/complaints", h_tok, body={
-    "citizen_id": hadi.get("id"), "title": "x", "description": "x"})
+    "citizen_id": hadi.get("id"), "title": "Test report", "description": "Some description"})
 check("SUBMIT: before the password change the citizen cannot submit", st in (401, 403), (st, body))
 call("PUT", "/auth/v1/user", h_tok, body={"password": "Hadi-New-987"})
 call("POST", "/rest/v1/rpc/mark_password_changed", h_tok, body={})
@@ -1496,6 +1615,1264 @@ check("SEC: odd input to the login lookup is harmless",
 
 sql(f"update public.citizens set archived_at = now(), archive_reason = 'test data' where id = '{short_c['id']}'")
 
+# ---------------------------------------------------------------- notifications (26)
+NT = login(PHONES["citizen"])
+NOTE_URL = "/rest/v1/notifications"
+def my_notes(token, kind=None):
+    q = NOTE_URL + "?order=id.desc" + (f"&kind=eq.{kind}" if kind else "")
+    return call("GET", q, token)
+
+before = len(my_notes(NT)[1] or [])
+inv = first(call("POST", "/rest/v1/invoices", AD, prefer=R, body={
+    "invoice_number": f"T{TAG}-N1", "citizen_id": ME, "currency": "USD",
+    "description": "Notification test bill"})[1])
+st, rows = my_notes(NT, "new_bill")
+check("NOTIFY: a new bill notifies its citizen",
+      st == 200 and any(r["data"].get("invoice_number") == f"T{TAG}-N1" for r in rows), (st, rows[:2]))
+call("POST", "/rest/v1/invoice_items", AD, body={"invoice_id": inv.get("id"), "description": "x",
+                                                "quantity": 1, "unit_price": 40})
+call("POST", "/rest/v1/payments", AD, body={"invoice_id": inv.get("id"), "amount": 15, "currency": "USD"})
+st, rows = my_notes(NT, "payment")
+check("NOTIFY: a payment notifies its citizen (amount, receipt)",
+      st == 200 and any(r["data"].get("invoice_number") == f"T{TAG}-N1" and float(r["data"].get("amount")) == 15
+                        and str(r["data"].get("receipt_number", "")).startswith("RCP-") for r in rows), (st, rows[:2]))
+call("POST", "/rest/v1/annual_fees", AD, body={"citizen_id": ME, "fee_name": f"Municipal fee {TAG}",
+                                              "fiscal_year": 2031, "amount": 25, "currency": "USD"})
+st, rows = my_notes(NT, "new_fee")
+check("NOTIFY: a new fee notifies its citizen",
+      st == 200 and any(r["data"].get("fee_name") == f"Municipal fee {TAG}" for r in rows), (st, rows[:2]))
+rep = first(call("POST", "/rest/v1/complaints", NT, prefer=R, body={
+    "citizen_id": ME, "title": f"Notify report {TAG}", "description": "Testing notifications"})[1])
+call("PATCH", f"/rest/v1/complaints?id=eq.{rep.get('id')}", AD,
+     body={"status": "resolved", "resolution": "Fixed today."})
+st, rows = my_notes(NT, "report_status")
+check("NOTIFY: a report status change notifies its citizen (with the answer)",
+      st == 200 and any(r["data"].get("title") == f"Notify report {TAG}" and r["data"].get("status") == "resolved"
+                        and r["data"].get("answer") == "Fixed today." for r in rows), (st, rows[:2]))
+code, out = sql(f"select count(*) from public.notifications where profile_id = '{pend_id}' and kind = 'request_status'")
+check("NOTIFY: account request decisions notify the person who signed up", code == 0 and int(out or 0) >= 3, out)
+
+# cancellations (26)
+pay = first(call("GET", f"/rest/v1/payments?invoice_id=eq.{inv.get('id')}&select=id", AD)[1])
+call("PATCH", f"/rest/v1/payments?id=eq.{pay.get('id')}", AD,
+     body={"cancelled_at": "now()", "cancel_reason": "Entered twice"})
+st, rows = my_notes(NT, "payment_cancelled")
+check("NOTIFY: a cancelled payment notifies its citizen (with the reason)",
+      st == 200 and any(r["data"].get("invoice_number") == f"T{TAG}-N1" and r["data"].get("reason") == "Entered twice"
+                        for r in rows), (st, rows[:2]))
+inv2 = first(call("POST", "/rest/v1/invoices", AD, prefer=R, body={
+    "invoice_number": f"T{TAG}-N2", "citizen_id": ME, "currency": "USD", "description": "Bill to cancel"})[1])
+call("PATCH", f"/rest/v1/invoices?id=eq.{inv2.get('id')}", AD,
+     body={"status": "cancelled", "cancel_reason": "Created by mistake"})
+st, rows = my_notes(NT, "bill_cancelled")
+check("NOTIFY: a cancelled bill notifies its citizen (with the reason)",
+      st == 200 and any(r["data"].get("invoice_number") == f"T{TAG}-N2" and r["data"].get("reason") == "Created by mistake"
+                        for r in rows), (st, rows[:2]))
+fee = first(call("POST", "/rest/v1/annual_fees", AD, prefer=R, body={
+    "citizen_id": ME, "fee_name": f"Municipal fee {TAG}-X", "fiscal_year": 2032, "amount": 30, "currency": "USD"})[1])
+fbill = first(call("POST", "/rest/v1/invoices", AD, prefer=R, body={
+    "invoice_number": f"T{TAG}-N3", "citizen_id": ME, "currency": "USD", "annual_fee_id": fee.get("id"),
+    "description": "Bill of the fee"})[1])
+call("PATCH", f"/rest/v1/annual_fees?id=eq.{fee.get('id')}", AD,
+     body={"status": "exempted", "exempt_reason": "Family in need"})
+st, rows = my_notes(NT, "fee_exempted")
+check("NOTIFY: an exemption notifies its citizen (with the reason)",
+      st == 200 and any(r["data"].get("fee_name") == f"Municipal fee {TAG}-X" and r["data"].get("reason") == "Family in need"
+                        for r in rows), (st, rows[:2]))
+st, rows = my_notes(NT, "bill_cancelled")
+code, out = sql(f"select status from public.invoices where id = '{fbill.get('id')}'")
+check("NOTIFY: ... only ONE message: the fee's bill is cancelled without a second notification",
+      out == "cancelled" and not any(r["data"].get("invoice_number") == f"T{TAG}-N3" for r in rows), (out, rows[:3]))
+
+st, rows = my_notes(tok["newbie"])
+check("NOTIFY: another account sees none of these",
+      st == 200 and not any(f"T{TAG}-N1" in json.dumps(r) or f"Notify report {TAG}" in json.dumps(r) for r in rows),
+      (st, rows[:2]))
+st, rows = call("GET", NOTE_URL)
+check("NOTIFY: guests cannot read notifications", st >= 400 or rows == [], (st, rows))
+st, body = call("POST", NOTE_URL, NT, body={"profile_id": ids["citizen"], "kind": "payment", "data": {}})
+check("NOTIFY: nobody can write a notification from the app", st >= 400, (st, body))
+first_id = my_notes(NT)[1][0]["id"]
+st, body = call("PATCH", f"{NOTE_URL}?id=eq.{first_id}", NT, body={"kind": "new_fee"})
+check("NOTIFY: a notification cannot be edited", st >= 400, (st, body))
+
+st, unread = call("GET", NOTE_URL + "?read_at=is.null&select=id", NT)
+st2, n = call("POST", "/rest/v1/rpc/mark_notifications_read", NT, body={"p_ids": [first_id]})
+st3, unread2 = call("GET", NOTE_URL + "?read_at=is.null&select=id", NT)
+check("NOTIFY: mark one as read", st2 == 200 and n == 1 and len(unread2) == len(unread) - 1, (st2, n))
+st2, n = call("POST", "/rest/v1/rpc/mark_notifications_read", NT, body={})
+st3, unread3 = call("GET", NOTE_URL + "?read_at=is.null&select=id", NT)
+check("NOTIFY: mark all as read", st2 == 200 and unread3 == [], (st2, n, unread3))
+code, out = sql(f"select count(*) from public.notifications where profile_id = '{ids['newbie']}' and read_at is not null")
+st, n = call("POST", "/rest/v1/rpc/mark_notifications_read", tok["newbie"], body={"p_ids": [first_id]})
+check("NOTIFY: nobody can mark someone else's notification", st == 200 and n == 0, (st, n))
+st, body = call("POST", "/rest/v1/rpc/mark_notifications_read", body={})
+check("NOTIFY: guests cannot mark notifications", st >= 400, (st, body))
+
+# ---------------------------------------------------------------- contact info (27)
+st, rows = call("GET", "/rest/v1/municipality_settings?select=id", AD)
+SET_ID = first(rows).get("id") or first(call("POST", "/rest/v1/municipality_settings", AD, prefer=R,
+                                             body={"municipality_name": "Test municipality"})[1]).get("id")
+st, rows = call("PATCH", f"/rest/v1/municipality_settings?id=eq.{SET_ID}", AD, prefer=R, body={
+    "whatsapp": "+961 7 123 456", "opening_hours": "Mon-Fri 8:00-14:00",
+    "latitude": 33.89, "longitude": 35.50, "emergency_numbers": "Civil defense: 125\nRed Cross: 140"})
+check("CONTACT: the admin fills in the contact details", st == 200 and first(rows).get("opening_hours") == "Mon-Fri 8:00-14:00", (st, rows))
+st, rows = call("GET", "/rest/v1/municipality_settings?select=whatsapp,opening_hours,latitude,emergency_numbers")
+check("CONTACT: everybody (guests too) can read them",
+      st == 200 and first(rows).get("whatsapp") == "+961 7 123 456" and "Red Cross: 140" in first(rows).get("emergency_numbers", ""), (st, rows))
+st, rows = call("PATCH", f"/rest/v1/municipality_settings?id=eq.{SET_ID}", tok["citizen"], prefer=R,
+                body={"opening_hours": "hacked"})
+check("CONTACT: a citizen cannot change them", st >= 400 or rows == [], (st, rows))
+st, rows = call("PATCH", f"/rest/v1/municipality_settings?id=eq.{SET_ID}", prefer=R, body={"opening_hours": "hacked"})
+check("CONTACT: a guest cannot change them", st >= 400 or rows == [], (st, rows))
+st, body = call("PATCH", f"/rest/v1/municipality_settings?id=eq.{SET_ID}", AD, body={"latitude": 123})
+check("CONTACT: an impossible map location is refused", st >= 400, (st, body))
+
+# ---------------------------------------------------------------- poll voting (28)
+PT = login(PHONES["citizen"])
+POLL_URL = "/rest/v1/polls"
+sql("delete from public.polls where title ~ '^Poll [0-9]{6}'")
+
+
+def make_poll(name, options, **extra):
+    p = first(call("POST", POLL_URL, AD, prefer=R, body={"title": f"Poll {TAG} {name}", **extra})[1])
+    opts = [first(call("POST", "/rest/v1/poll_options", AD, prefer=R, body={
+        "poll_id": p.get("id"), "option_text": o, "display_order": i})[1]).get("id")
+        for i, o in enumerate(options)]
+    return p.get("id"), opts
+
+
+P1, O1 = make_poll("single", ["Yes", "No", "Maybe"])
+P2, O2 = make_poll("multi", ["Park", "Library", "Road"], allow_multiple_votes=True)
+P3, O3 = make_poll("closed", ["A", "B"], status="closed")
+P4, O4 = make_poll("future", ["A", "B"], start_date="2099-01-01T00:00:00Z")
+vote = lambda token, poll, opts: call("POST", "/rest/v1/rpc/cast_poll_vote", token,
+                                      body={"p_poll": poll, "p_options": opts})
+results_of = lambda token, poll: call("POST", "/rest/v1/rpc/poll_results", token, body={"p_poll": poll})
+
+st, rows = call("GET", f"/rest/v1/poll_options?poll_id=eq.{P1}&select=id")
+check("POLL: guests see open polls and their options", st == 200 and len(rows) == 3, (st, rows))
+st, body = vote(None, P1, [O1[0]])
+check("POLL: a guest cannot vote", st >= 400, (st, body))
+st, body = vote(tok["newbie"], P1, [O1[0]])
+check("POLL: a not-verified account cannot vote", st >= 400 and "verified" in str(body), (st, body))
+st, body = call("POST", "/rest/v1/poll_votes", PT, body={
+    "poll_id": P1, "option_id": O1[0], "profile_id": ids["citizen"]})
+check("POLL: nobody votes around the function (direct insert refused)", st >= 400, (st, body))
+st, rows = results_of(PT, P1)
+check("POLL: no results before you vote", st == 200 and rows == [], (st, rows))
+st, body = vote(PT, P1, [O1[0], O1[1]])
+check("POLL: a one-choice poll refuses two options", st >= 400 and "only one" in str(body), (st, body))
+st, body = vote(PT, P1, [O2[0]])
+check("POLL: an option of another poll is refused", st >= 400, (st, body))
+st, body = vote(PT, P1, [])
+check("POLL: voting with no option is refused", st >= 400, (st, body))
+st, body = vote(PT, P1, [O1[1]])
+check("POLL: a verified citizen votes", st in (200, 204), (st, body))
+st, body = vote(PT, P1, [O1[1]])
+check("POLL: the same person cannot vote twice", st >= 400 and "already voted" in str(body), (st, body))
+st, body = vote(PT, P1, [O1[2]])
+check("POLL: ... not even for another option", st >= 400, (st, body))
+PT2 = login(PHONES["citizen"])  # another device of the same person
+st, body = vote(PT2, P1, [O1[0]])
+check("POLL: ... not even from another device", st >= 400, (st, body))
+st, rows = results_of(PT, P1)
+counts = {r["option_id"]: r["votes"] for r in rows} if isinstance(rows, list) else {}
+check("POLL: after voting the citizen sees the results",
+      st == 200 and counts == {O1[0]: 0, O1[1]: 1, O1[2]: 0} and first(rows).get("voters") == 1, (st, rows))
+st, rows = call("POST", "/rest/v1/rpc/my_poll_votes", PT, body={})
+check("POLL: my_poll_votes shows what I voted",
+      st == 200 and {"poll_id": P1, "option_id": O1[1]} in rows, (st, rows))
+st, body = vote(PT, P2, [O2[0], O2[2], O2[0]])
+code, n = sql(f"select count(*) from public.poll_votes where poll_id = '{P2}'")
+check("POLL: a several-choices poll takes several options (each once)", st in (200, 204) and n == "2", (st, body, n))
+st, body = vote(PT, P2, [O2[1]])
+check("POLL: ... and then the vote is closed for this person", st >= 400, (st, body))
+st, body = vote(PT, P3, [O3[0]])
+check("POLL: a closed poll refuses votes", st >= 400, (st, body))
+st, body = vote(PT, P4, [O4[0]])
+check("POLL: a poll that has not started refuses votes", st >= 400, (st, body))
+st, rows = call("GET", f"/rest/v1/poll_votes?poll_id=eq.{P1}", PT)
+check("POLL: citizens cannot read the votes table (who voted what)", st >= 400 or rows == [], (st, rows))
+st, rows = call("DELETE", f"/rest/v1/poll_votes?poll_id=eq.{P1}", PT, prefer=R)
+code, n = sql(f"select count(*) from public.poll_votes where poll_id = '{P1}'")
+check("POLL: a vote cannot be taken back", n == "1", (st, rows, n))
+st, rows = results_of(tok["newbie"], P1)
+check("POLL: a not-verified account sees no results", st >= 400 or rows == [], (st, rows))
+st, rows = results_of(None, P1)
+check("POLL: guests see no results", st >= 400, (st, rows))
+st, rows = call("GET", f"/rest/v1/poll_votes?poll_id=eq.{P1}&select=citizen_id", AD)
+check("POLL: the admin sees the votes, tied to the citizen record",
+      st == 200 and len(rows) == 1 and rows[0]["citizen_id"], (st, rows))
+sql("delete from public.polls where title ~ '^Poll [0-9]{6}'")
+
+# ---------------------------------------------------------------- appointments (29)
+import datetime as _dt
+AT = login(PHONES["citizen"])
+CIT_ID = first(call("POST", "/rest/v1/rpc/my_citizen_record", AT, body={})[1]).get("id")
+sql(f"delete from public.pen_appointments where citizen_id = '{CIT_ID}'")
+sql("delete from public.notifications where kind = 'appointment'")  # from the FLOW tests above
+day = lambda n: (_dt.date.today() + _dt.timedelta(days=n)).isoformat()
+ask = lambda token, **kw: call("POST", "/rest/v1/rpc/request_appointment", token, body={
+    "p_subject": kw.get("subject", f"WF {TAG} meeting"), "p_description": kw.get("details", "About my permit"),
+    "p_date": kw.get("date", day(3)), "p_time": kw.get("time", "10:00")})
+mine = lambda token=AT: call("POST", "/rest/v1/rpc/my_appointments", token, body={})
+appt_notes = lambda: call("GET", "/rest/v1/notifications?kind=eq.appointment&order=id.desc", AT)[1]
+
+st, body = ask(None)
+check("APPT: a guest cannot ask for an appointment", st >= 400, (st, body))
+st, body = ask(tok["newbie"])
+check("APPT: a not-verified account cannot ask", st >= 400 and "verified" in str(body), (st, body))
+st, body = call("POST", "/rest/v1/pen_appointments", AT, body={
+    "citizen_id": CIT_ID, "appointment_date": day(3), "appointment_time": "10:00", "subject": "direct"})
+check("APPT: nobody writes the table directly", st >= 400, (st, body))
+st, body = ask(AT, date=day(0))
+check("APPT: today is refused (from tomorrow)", st >= 400 and "tomorrow" in str(body), (st, body))
+st, body = ask(AT, date=day(61))
+check("APPT: more than 60 days ahead is refused", st >= 400, (st, body))
+st, body = ask(AT, time="19:30")
+check("APPT: a time outside 07:00-18:00 is refused", st >= 400 and "07:00" in str(body), (st, body))
+st, body = ask(AT, subject="ab")
+check("APPT: a too short subject is refused", st >= 400, (st, body))
+st, body = ask(AT, details="x" * 1001)
+check("APPT: too long details are refused", st >= 400, (st, body))
+
+st, A1 = ask(AT)
+check("APPT: a verified citizen asks for an appointment", st == 200 and isinstance(A1, str), (st, A1))
+row = first(call("GET", f"/rest/v1/pen_appointments?id=eq.{A1}", AD)[1])
+check("APPT: it arrives as pending, 'requested in the app', for his record",
+      row.get("status") == "pending" and row.get("requested_in_app") is True and row.get("citizen_id") == CIT_ID, row)
+check("APPT: no notification for his own request", appt_notes() == [], appt_notes())
+st, rows = mine()
+check("APPT: he sees it in my_appointments", st == 200 and any(r["id"] == A1 for r in rows), (st, rows))
+check("APPT: my_appointments has no internal notes", "notes" not in first(rows), first(rows).keys())
+st, rows = call("GET", f"/rest/v1/pen_appointments?id=eq.{A1}", AT)
+check("APPT: citizens cannot read the table (internal notes)", st >= 400 or rows == [], (st, rows))
+st, rows = mine(tok["newbie"])
+check("APPT: a not-verified account sees no appointments", st == 200 and rows == [], (st, rows))
+
+# the admin confirms and moves it
+call("PATCH", f"/rest/v1/pen_appointments?id=eq.{A1}", AD, body={"notes": "internal: bring the file"})
+st, _ = call("PATCH", f"/rest/v1/pen_appointments?id=eq.{A1}", AD, body={"status": "confirmed"})
+n = appt_notes()
+check("APPT: confirmed -> the citizen is notified",
+      st in (200, 204) and len(n) == 1 and n[0]["data"]["status"] == "confirmed" and n[0]["data"]["time"] == "10:00", (st, n))
+call("PATCH", f"/rest/v1/pen_appointments?id=eq.{A1}", AD, body={"appointment_time": "11:30"})
+n = appt_notes()
+check("APPT: moved to another time -> notified (moved)",
+      len(n) == 2 and n[0]["data"]["moved"] is True and n[0]["data"]["time"] == "11:30", n)
+call("PATCH", f"/rest/v1/pen_appointments?id=eq.{A1}", AD, body={"notes": "internal again"})
+check("APPT: an internal note change does not notify", len(appt_notes()) == 2)
+
+# limits: 3 upcoming
+A2 = ask(AT, date=day(4))[1]; A3 = ask(AT, date=day(5))[1]
+st, body = ask(AT, date=day(6))
+check("APPT: at most 3 upcoming appointments", st >= 400 and "3 upcoming" in str(body), (st, body))
+
+# he cancels one
+st, body = call("POST", "/rest/v1/rpc/cancel_my_appointment", AT, body={"p_id": A2, "p_reason": "I am travelling"})
+row = first(call("GET", f"/rest/v1/pen_appointments?id=eq.{A2}", AD)[1])
+check("APPT: he cancels his own appointment (reason kept for the admin)",
+      st in (200, 204) and row.get("status") == "cancelled" and row.get("cancelled_by_citizen") is True
+      and row.get("status_note") == "I am travelling", (st, body, row))
+check("APPT: no notification for his own cancellation", len(appt_notes()) == 2)
+st, body = call("POST", "/rest/v1/rpc/cancel_my_appointment", AT, body={"p_id": A2})
+check("APPT: a cancelled appointment cannot be cancelled again", st >= 400, (st, body))
+st, body = call("POST", "/rest/v1/rpc/cancel_my_appointment", tok["newbie"], body={"p_id": A3})
+check("APPT: nobody else can cancel it", st >= 400, (st, body))
+st, body = call("POST", "/rest/v1/rpc/cancel_my_appointment", AT, body={"p_id": A3})
+row = first(call("GET", f"/rest/v1/pen_appointments?id=eq.{A3}", AD)[1])
+check("APPT: cancelling without a reason works", st in (200, 204) and row.get("status") == "cancelled", (st, body))
+st, A4 = ask(AT, date=day(6))
+check("APPT: after cancelling he can ask again", st == 200, (st, A4))
+
+# the admin cancels -> notified with the reason; reopening clears 'by the citizen'
+st, _ = call("PATCH", f"/rest/v1/pen_appointments?id=eq.{A4}", AD,
+             body={"status": "cancelled", "status_note": "The mayor is away that day"})
+n = appt_notes()
+check("APPT: cancelled by the admin -> notified with the reason",
+      n and n[0]["data"]["status"] == "cancelled" and n[0]["data"]["note"] == "The mayor is away that day", n[:1])
+call("PATCH", f"/rest/v1/pen_appointments?id=eq.{A2}", AD, body={"status": "pending"})
+row = first(call("GET", f"/rest/v1/pen_appointments?id=eq.{A2}", AD)[1])
+check("APPT: reopened by the admin -> no longer 'cancelled by the citizen'", row.get("cancelled_by_citizen") is False, row)
+
+# the admin books one for him -> notified
+st, rows = call("POST", "/rest/v1/pen_appointments", AD, prefer=R, body={
+    "citizen_id": CIT_ID, "appointment_date": day(10), "appointment_time": "09:00",
+    "subject": f"WF {TAG} booked by the office", "status": "confirmed"})
+n = appt_notes()
+check("APPT: booked by the admin -> notified", st == 201 and n[0]["data"]["subject"].endswith("booked by the office"), (st, n[:1]))
+
+# 5 requests a day
+sql(f"update public.pen_appointments set status = 'cancelled', status_note = 'x' where citizen_id = '{CIT_ID}'")
+for i in range(5 - int(sql(f"select count(*) from public.pen_appointments where citizen_id = '{CIT_ID}' and requested_in_app and created_at > now() - interval '24 hours'")[1])):
+    ask(AT, date=day(7 + i)); sql(f"update public.pen_appointments set status = 'cancelled', status_note = 'x' where citizen_id = '{CIT_ID}'")
+st, body = ask(AT, date=day(20))
+check("APPT: at most 5 requests a day", st >= 400 and "Too many" in str(body), (st, body))
+sql(f"delete from public.pen_appointments where citizen_id = '{CIT_ID}'")
+sql("delete from public.notifications where kind = 'appointment'")
+
+# ---------------------------------------------------------------- payment proofs (30)
+import datetime as _dt2
+PP = login(PHONES["citizen"])
+PUID = ids["citizen"]
+pbill = first(call("POST", "/rest/v1/invoices", AD, prefer=R, body={
+    "invoice_number": f"T{TAG}-PP1", "citizen_id": ME, "currency": "USD", "description": "Proof test bill"})[1])
+PB = pbill.get("id")
+call("POST", "/rest/v1/invoice_items", AD, body={"invoice_id": PB, "description": "x", "quantity": 1, "unit_price": 100})
+other_bill = first(call("POST", "/rest/v1/invoices", AD, prefer=R, body={
+    "invoice_number": f"T{TAG}-PP2", "currency": "USD", "description": "Somebody else's bill"})[1]).get("id")
+pday = lambda n: (_dt2.date.today() - _dt2.timedelta(days=n)).isoformat()
+PHOTO = f"private-files/payment-proofs/{PUID}/{PTAG}.png"
+st_up, body_up = upload(PP, "private-files", f"payment-proofs/{PUID}/{PTAG}.png", png, "image/png")
+check("PROOF: a verified citizen uploads the receipt photo in his folder", st_up in (200, 201), (st_up, body_up))
+st, body = upload(PP, "private-files", f"payment-proofs/{ids['newbie']}/{PTAG}.png", png, "image/png")
+check("PROOF: ... not in somebody else's folder", st >= 400, (st, body))
+st, body = upload(tok["newbie"], "private-files", f"payment-proofs/{ids['newbie']}/{PTAG}.png", png, "image/png")
+check("PROOF: a not-verified account cannot upload a proof photo", st >= 400, (st, body))
+send = lambda token, **kw: call("POST", "/rest/v1/rpc/submit_payment_proof", token, body={
+    "p_invoice": kw.get("bill", PB), "p_amount": kw.get("amount", 60), "p_method": kw.get("method", "omt"),
+    "p_reference": kw.get("ref", "OMT-123456"), "p_paid_on": kw.get("day", pday(1)),
+    "p_photo": kw.get("photo", PHOTO), "p_note": kw.get("note")})
+
+st, body = send(None)
+check("PROOF: a guest cannot send a proof", st >= 400, (st, body))
+st, body = send(tok["newbie"])
+check("PROOF: a not-verified account cannot send a proof", st >= 400 and "verified" in str(body), (st, body))
+st, body = send(PP, bill=other_bill)
+check("PROOF: not for somebody else's bill", st >= 400 and "not found" in str(body), (st, body))
+st, body = send(PP, amount=150)
+check("PROOF: not more than what is left", st >= 400 and "left to pay" in str(body), (st, body))
+st, body = send(PP, amount=0)
+check("PROOF: the amount must be more than 0", st >= 400, (st, body))
+st, body = send(PP, method="bitcoin")
+check("PROOF: an unknown method is refused", st >= 400, (st, body))
+st, body = send(PP, day=pday(-1))
+check("PROOF: a payment day in the future is refused", st >= 400 and "60 days" in str(body), (st, body))
+st, body = send(PP, day=pday(61))
+check("PROOF: a payment day older than 60 days is refused", st >= 400, (st, body))
+st, body = send(PP, photo=f"private-files/payment-proofs/{ids['newbie']}/x.png")
+check("PROOF: a photo outside his folder is refused", st >= 400 and "photo" in str(body), (st, body))
+st, body = call("POST", "/rest/v1/payment_proofs", PP, body={
+    "invoice_id": PB, "amount": 60, "currency": "USD", "method": "omt", "paid_on": pday(1), "photo_url": PHOTO})
+check("PROOF: nobody writes the table directly", st >= 400, (st, body))
+
+st, P1 = send(PP, note="Sent from Sweissa OMT office")
+check("PROOF: a verified citizen sends a proof for his bill", st == 200 and isinstance(P1, str), (st, P1))
+row = first(call("GET", f"/rest/v1/payment_proofs?id=eq.{P1}", AD)[1])
+check("PROOF: it waits for the admin, in the bill's currency, for his record",
+      row.get("status") == "pending" and row.get("currency") == "USD" and row.get("citizen_id") == ME, row)
+st, body = send(PP, amount=10)
+check("PROOF: only one proof waiting per bill", st >= 400 and "already waiting" in str(body), (st, body))
+st, rows = call("GET", f"/rest/v1/payment_proofs?invoice_id=eq.{PB}", PP)
+check("PROOF: he reads his own proofs", st == 200 and len(rows) == 1, (st, rows))
+st, rows = call("GET", f"/rest/v1/payment_proofs?invoice_id=eq.{PB}", tok["newbie"])
+check("PROOF: nobody else reads them", st == 200 and rows == [], (st, rows))
+st, body = call("PATCH", f"/rest/v1/payment_proofs?id=eq.{P1}", PP, body={"status": "approved"})
+code, s_now = sql(f"select status from public.payment_proofs where id = '{P1}'")
+check("PROOF: he cannot approve his own proof", s_now == "pending", (st, body, s_now))
+st, body = call("POST", "/rest/v1/rpc/approve_payment_proof", PP, body={"p_id": P1})
+check("PROOF: ... not even through the function", st >= 400, (st, body))
+st, body = call("POST", "/rest/v1/rpc/reject_payment_proof", AD, body={"p_id": P1, "p_reason": " "})
+check("PROOF: rejecting needs a reason", st >= 400 and "reason" in str(body), (st, body))
+
+# the admin rejects -> notified
+st, body = call("POST", "/rest/v1/rpc/reject_payment_proof", AD, body={"p_id": P1, "p_reason": "The photo is not readable"})
+notes = call("GET", "/rest/v1/notifications?kind=eq.proof_rejected&order=id.desc", PP)[1]
+check("PROOF: rejected -> the citizen is notified with the reason",
+      st in (200, 204) and notes and notes[0]["data"]["reason"] == "The photo is not readable"
+      and notes[0]["data"]["invoice_number"] == f"T{TAG}-PP1", (st, body, notes[:1]))
+st, body = call("POST", "/rest/v1/rpc/approve_payment_proof", AD, body={"p_id": P1})
+check("PROOF: a decided proof cannot be decided again", st >= 400 and "already decided" in str(body), (st, body))
+
+# he sends again; the admin approves (what really arrived: 50)
+st, P2 = send(PP, amount=60, method="whish", ref="WH-777")
+before_notes = len(call("GET", "/rest/v1/notifications?kind=eq.payment", PP)[1])
+st, pay_id = call("POST", "/rest/v1/rpc/approve_payment_proof", AD, body={"p_id": P2, "p_amount": 50, "p_note": "50 arrived"})
+pay = first(call("GET", f"/rest/v1/payments?id=eq.{pay_id}", AD)[1])
+bill = first(call("GET", f"/rest/v1/invoices?id=eq.{PB}", AD)[1])
+check("PROOF: approved -> a real payment with a receipt number (method whish, reference kept)",
+      st == 200 and str(pay.get("receipt_number", "")).startswith("RCP-") and float(pay.get("amount", 0)) == 50
+      and pay.get("payment_method") == "whish" and pay.get("reference_number") == "WH-777", (st, pay_id, pay))
+check("PROOF: ... the bill is updated (partially paid, 50 left)",
+      bill.get("status") == "partially_paid" and float(bill.get("paid_amount")) == 50, bill)
+row = first(call("GET", f"/rest/v1/payment_proofs?id=eq.{P2}", AD)[1])
+check("PROOF: ... the proof is approved and linked to the payment",
+      row.get("status") == "approved" and row.get("payment_id") == pay_id and row.get("admin_note") == "50 arrived", row)
+check("PROOF: ... the citizen gets the payment notification",
+      len(call("GET", "/rest/v1/notifications?kind=eq.payment", PP)[1]) == before_notes + 1)
+st, body = send(PP, amount=60)
+check("PROOF: after the payment, only what is left (50) can be sent", st >= 400 and "left to pay" in str(body), (st, body))
+
+# the admin cannot approve more than what is left (paid at the office meanwhile)
+st, P3 = send(PP, amount=50)
+call("POST", "/rest/v1/payments", AD, body={"invoice_id": PB, "amount": 30, "currency": "USD"})
+st, body = call("POST", "/rest/v1/rpc/approve_payment_proof", AD, body={"p_id": P3})
+code, s3 = sql(f"select status from public.payment_proofs where id = '{P3}'")
+check("PROOF: approving more than what is left is refused (the proof stays waiting)",
+      st >= 400 and "left to pay" in str(body) and s3 == "pending", (st, body, s3))
+call("POST", "/rest/v1/rpc/reject_payment_proof", AD, body={"p_id": P3, "p_reason": "Paid at the office"})
+call("POST", "/rest/v1/payments", AD, body={"invoice_id": PB, "amount": 20, "currency": "USD"})
+st, body = send(PP, amount=1)
+check("PROOF: a paid bill takes no proof", st >= 400 and "not waiting" in str(body), (st, body))
+st, body = call("POST", "/rest/v1/rpc/approve_payment_proof", tok["newbie"], body={"p_id": P3})
+check("PROOF: only the admin decides", st >= 400, (st, body))
+st, rows = call("GET", "/rest/v1/payment_proofs?select=id", None)
+check("PROOF: guests read nothing", st >= 400 or rows == [], (st, rows))
+sql(f"delete from public.payment_proofs where invoice_id in (select id from public.invoices where invoice_number like 'T{TAG}-PP%')")
+
+# ---------------------------------------------------------------- bill reminders (31)
+code, TODAY = sql("select (now() at time zone 'Asia/Beirut')::date")
+_d0 = _dt2.date.fromisoformat(TODAY)
+rday = lambda n: (_d0 + _dt2.timedelta(days=n)).isoformat()
+def rbill(no, due, price=50):
+    b = first(call("POST", "/rest/v1/invoices", AD, prefer=R, body={
+        "invoice_number": f"T{TAG}-RM{no}", "citizen_id": ME, "currency": "USD",
+        "description": f"Reminder test {no}", "due_date": due})[1]).get("id")
+    call("POST", "/rest/v1/invoice_items", AD, body={"invoice_id": b, "description": "x", "quantity": 1, "unit_price": price})
+    return b
+R1 = rbill(1, rday(2))      # due in 2 days  -> due soon
+R2 = rbill(2, rday(-1))     # due yesterday  -> overdue
+R3 = rbill(3, rday(10))     # far away       -> nothing
+R4 = rbill(4, rday(-20))    # very old       -> nothing (no flood)
+R5 = rbill(5, rday(1))      # paid           -> nothing
+call("POST", "/rest/v1/payments", AD, body={"invoice_id": R5, "amount": 50, "currency": "USD"})
+R6 = rbill(6, rday(1))      # cancelled      -> nothing
+sql(f"update public.invoices set status = 'cancelled', cancel_reason = 'test' where id = '{R6}'")
+R7 = rbill(7, rday(0))      # due today, partly paid -> due soon with what is left
+call("POST", "/rest/v1/payments", AD, body={"invoice_id": R7, "amount": 20, "currency": "USD"})
+OTHER_R = first(call("POST", "/rest/v1/invoices", AD, prefer=R, body={
+    "invoice_number": f"T{TAG}-RM8", "currency": "USD", "description": "No citizen", "due_date": rday(1)})[1]).get("id")
+
+def my_reminders():
+    rows = call("GET", "/rest/v1/notifications?kind=in.(bill_due_soon,bill_overdue)&order=id.desc", PP)[1]
+    return {(r["data"]["invoice_number"], r["kind"]): r for r in rows if str(r["data"].get("invoice_number", "")).startswith(f"T{TAG}-RM")}
+
+st, body = call("POST", "/rest/v1/rpc/send_bill_reminders", PP)
+check("REMIND: a citizen cannot run the reminder job", st >= 400, (st, body))
+st, body = call("POST", "/rest/v1/rpc/send_bill_reminders", AD)
+check("REMIND: ... nor the admin through the API (only the daily job)", st >= 400, (st, body))
+code, n1 = sql("select public.send_bill_reminders()")
+got = my_reminders()
+check("REMIND: the job runs and sends reminders", code == 0 and int(n1 or 0) >= 3, (code, n1))
+r1 = got.get((f"T{TAG}-RM1", "bill_due_soon"))
+check("REMIND: due in 2 days -> 'due soon' with days, amount and due date",
+      r1 and r1["data"]["days"] == 2 and float(r1["data"]["amount"]) == 50 and r1["data"]["due_date"] == rday(2)
+      and r1["data"]["currency"] == "USD", r1)
+r2 = got.get((f"T{TAG}-RM2", "bill_overdue"))
+check("REMIND: due yesterday -> 'overdue'", r2 and r2["data"]["days"] == -1, r2)
+r7 = got.get((f"T{TAG}-RM7", "bill_due_soon"))
+check("REMIND: due today, partly paid -> what is left (30)", r7 and float(r7["data"]["amount"]) == 30 and r7["data"]["days"] == 0, r7)
+check("REMIND: nothing for a far bill, a very old bill, a paid bill, a cancelled bill",
+      not any(k[0] in (f"T{TAG}-RM3", f"T{TAG}-RM4", f"T{TAG}-RM5", f"T{TAG}-RM6") for k in got), list(got))
+check("REMIND: exactly 3 reminders for him", len(got) == 3, list(got))
+code, cnt = sql(f"select count(*) from public.bill_reminders where invoice_id = '{OTHER_R}'")
+check("REMIND: a bill without a citizen gets nothing", cnt == "0", cnt)
+
+code, n2 = sql("select public.send_bill_reminders()")
+check("REMIND: running again sends nothing new", len(my_reminders()) == 3, (n2, list(my_reminders())))
+
+call("PATCH", f"/rest/v1/invoices?id=eq.{R1}", AD, body={"due_date": rday(1)})
+sql("select public.send_bill_reminders()")
+again = call("GET", "/rest/v1/notifications?kind=eq.bill_due_soon&order=id.desc&limit=1", PP)[1]
+check("REMIND: the admin moves the due date -> a new reminder with the new date",
+      again and again[0]["data"]["invoice_number"] == f"T{TAG}-RM1" and again[0]["data"]["due_date"] == rday(1), again[:1])
+
+st, rows = call("GET", "/rest/v1/bill_reminders?select=invoice_id", PP)
+check("REMIND: the citizen does not read the reminder log", st == 200 and rows == [], (st, rows))
+st, rows = call("GET", f"/rest/v1/bill_reminders?invoice_id=eq.{R2}", AD)
+check("REMIND: the admin reads it", st == 200 and len(rows) == 1 and rows[0]["kind"] == "bill_overdue", (st, rows))
+st, body = call("POST", "/rest/v1/bill_reminders", AD, body={"invoice_id": R3, "kind": "bill_overdue", "due_date": rday(10)})
+check("REMIND: nobody writes the log through the API", st >= 400, (st, body))
+code, job = sql("select schedule || ' ' || command from cron.job where jobname = 'bill-reminders'")
+check("REMIND: the daily job is scheduled (06:00 UTC)", job == "0 6 * * * select public.send_bill_reminders()", job)
+
+# ---------------------------------------------------------------- fee reminders (31)
+HR = H1  # the household he heads (HOUSEHOLD section)
+check("FEEREM: he still heads household H1", sql(f"select head_of_household from public.households where id = '{HR}'")[1] == ME)
+def rfee(name, due, citizen=True, amount=30, month=None):
+    body = {"fee_name": f"RM{TAG} {name}", "fiscal_year": _d0.year, "amount": amount, "currency": "USD", "due_date": due}
+    if citizen: body["citizen_id"] = ME
+    else: body["household_id"] = HR
+    if month: body["fee_month"] = month
+    return first(call("POST", "/rest/v1/annual_fees", AD, prefer=R, body=body)[1]).get("id")
+FA = rfee("yearly soon", rday(3))                       # his yearly fee, due in 3 days
+FB = rfee("monthly late", rday(-2), month=_d0.month)    # his monthly fee, 2 days late
+FC = rfee("household soon", rday(1), citizen=False)     # household fee -> the head (him)
+FD = rfee("exempted", rday(1))
+call("PATCH", f"/rest/v1/annual_fees?id=eq.{FD}", AD, body={"status": "exempted", "exempt_reason": "test"})
+FE = rfee("billed", rday(1))                            # has an open bill -> only the bill reminds
+first(call("POST", "/rest/v1/invoices", AD, prefer=R, body={
+    "invoice_number": f"T{TAG}-RMF", "citizen_id": ME, "currency": "USD", "annual_fee_id": FE, "description": "fee bill"})[1])
+FF = rfee("far", rday(20))
+FG = rfee("no date", None)
+sql("select public.send_bill_reminders()")
+def my_fee_reminders():
+    rows = call("GET", "/rest/v1/notifications?kind=in.(fee_due_soon,fee_overdue)&order=id.desc", PP)[1]
+    return {(r["data"]["fee_name"], r["kind"]): r for r in rows if str(r["data"].get("fee_name", "")).startswith(f"RM{TAG} ")}
+got = my_fee_reminders()
+a = got.get((f"RM{TAG} yearly soon", "fee_due_soon"))
+check("FEEREM: yearly fee due in 3 days -> 'fee due soon' (days, amount, year)",
+      a and a["data"]["days"] == 3 and float(a["data"]["amount"]) == 30 and a["data"]["year"] == _d0.year
+      and a["data"]["month"] is None and a["data"]["household"] is False, a)
+b_ = got.get((f"RM{TAG} monthly late", "fee_overdue"))
+check("FEEREM: monthly fee 2 days late -> 'fee overdue' with the month", b_ and b_["data"]["month"] == _d0.month and b_["data"]["days"] == -2, b_)
+c_ = got.get((f"RM{TAG} household soon", "fee_due_soon"))
+check("FEEREM: a household fee reminds the head of the household", c_ and c_["data"]["household"] is True, c_)
+check("FEEREM: nothing for exempted, billed, far or undated fees", len(got) == 3, list(got))
+sql("select public.send_bill_reminders()")
+check("FEEREM: running again sends nothing new", len(my_fee_reminders()) == 3, list(my_fee_reminders()))
+st, rows = call("GET", "/rest/v1/fee_reminders?select=fee_id", PP)
+check("FEEREM: the citizen does not read the log", st == 200 and rows == [], (st, rows))
+st, rows = call("GET", f"/rest/v1/fee_reminders?fee_id=eq.{FA}", AD)
+check("FEEREM: the admin reads it", st == 200 and len(rows) == 1, (st, rows))
+
+# ---------------------------------------------------------------- announcements (32)
+send_ann = lambda token, **kw: call("POST", "/rest/v1/rpc/send_announcement", token, body={
+    "p_title": kw.get("title", f"Water cut {TAG}"), "p_body": kw.get("body", "No water on Monday from 8:00 to 14:00."),
+    "p_neighborhood": kw.get("area")})
+st, body = send_ann(None)
+check("ANN: a guest cannot send", st >= 400, (st, body))
+st, body = send_ann(PP)
+check("ANN: a citizen cannot send", st >= 400 and "administrator" in str(body), (st, body))
+st, body = send_ann(AD, title="Hi")
+check("ANN: the title needs 3 characters", st >= 400 and "title" in str(body), (st, body))
+st, body = send_ann(AD, body="x" * 1001)
+check("ANN: the text is at most 1000 characters", st >= 400 and "1000" in str(body), (st, body))
+st, body = send_ann(AD, area=f"Nowhere{TAG}")
+check("ANN: an empty neighbourhood is refused", st >= 400 and "neighbourhood" in str(body), (st, body))
+st, body = call("POST", "/rest/v1/announcements", AD, body={"title": "x", "body": "y"})
+check("ANN: nobody writes the table directly", st >= 400, (st, body))
+
+code, expected = sql("select count(*) from public.profiles where role = 'user' and is_active")
+st, n = send_ann(AD)
+check("ANN: sent to everybody -> every active users-app account", st == 200 and str(n) == expected, (st, n, expected))
+code, got_admin = sql(f"select count(*) from public.notifications n join public.profiles p on p.id = n.profile_id where n.kind = 'announcement' and p.role <> 'user' and n.data->>'title' = 'Water cut {TAG}'")
+check("ANN: ... never the administrator or staff", got_admin == "0", got_admin)
+mine = call("GET", "/rest/v1/notifications?kind=eq.announcement&order=id.desc&limit=1", PP)[1]
+check("ANN: the citizen gets title and text", mine and mine[0]["data"]["title"] == f"Water cut {TAG}"
+      and mine[0]["data"]["body"].startswith("No water on Monday") and mine[0]["data"]["neighborhood"] is None, mine[:1])
+new_ = call("GET", "/rest/v1/notifications?kind=eq.announcement&order=id.desc&limit=1", tok["newbie"])[1]
+check("ANN: a not-verified account gets it too", new_ and new_[0]["data"]["title"] == f"Water cut {TAG}", new_[:1])
+row = first(call("GET", f"/rest/v1/announcements?title=eq.Water%20cut%20{TAG}", AD)[1])
+check("ANN: kept with the number of accounts that got it", row.get("recipients") == int(expected) and row.get("sent_by") == ids["admin"], row)
+
+sql(f"update public.citizens set neighborhood = 'Zone{TAG}' where id = '{ME}'")
+st, n = send_ann(AD, title=f"Road closed {TAG}", area=f"Zone{TAG}")
+check("ANN: one neighbourhood -> only its citizens (1)", st == 200 and n == 1, (st, n))
+mine = call("GET", "/rest/v1/notifications?kind=eq.announcement&order=id.desc&limit=1", PP)[1]
+check("ANN: ... he gets it, with the neighbourhood", mine and mine[0]["data"]["title"] == f"Road closed {TAG}"
+      and mine[0]["data"]["neighborhood"] == f"Zone{TAG}", mine[:1])
+new_ = call("GET", "/rest/v1/notifications?kind=eq.announcement&order=id.desc&limit=1", tok["newbie"])[1]
+check("ANN: ... the others do not", new_ and new_[0]["data"]["title"] != f"Road closed {TAG}", new_[:1])
+st, rows = call("GET", "/rest/v1/announcements?select=id", PP)
+check("ANN: citizens do not read the announcement list", st == 200 and rows == [], (st, rows))
+st, body = call("DELETE", f"/rest/v1/announcements?id=eq.{row.get('id')}", AD)
+code, still = sql(f"select count(*) from public.announcements where id = '{row.get('id')}'")
+check("ANN: a sent announcement cannot be deleted", still == "1", (st, body, still))
+
+# ---------------------------------------------------------------- push notifications (33)
+import json as _json, threading as _th, http.server as _hs
+PUSHED = []
+WA = []
+class _FakeFcm(_hs.BaseHTTPRequestHandler):
+    def do_POST(self):
+        body = _json.loads(self.rfile.read(int(self.headers.get("Content-Length", 0))) or b"{}")
+        if self.path.startswith("/waapi"):          # fake WaAPI (35, signup)
+            WA.append({"auth": self.headers.get("Authorization"), **body})
+            off = str(body.get("chatId", "")).startswith("96171009099")
+            self.send_response(422 if off else 200); self.send_header("Content-Type", "application/json"); self.end_headers()
+            self.wfile.write(b'{"status":"error","message":"recipient is not a registered whatsapp user"}' if off
+                             else b'{"status":"success","data":{"status":"success"}}')
+            return
+        PUSHED.append({"auth": self.headers.get("Authorization"), **body.get("message", {})})
+        dead = str(body.get("message", {}).get("token", "")).startswith("dead")
+        self.send_response(404 if dead else 200); self.send_header("Content-Type", "application/json"); self.end_headers()
+        self.wfile.write(b'{"error":{"status":"NOT_FOUND","details":[{"errorCode":"UNREGISTERED"}]}}' if dead else b'{"name":"ok"}')
+    def log_message(self, *a): pass
+_srv = _hs.ThreadingHTTPServer(("0.0.0.0", 9099), _FakeFcm)
+_th.Thread(target=_srv.serve_forever, daemon=True).start()
+def pushed_until(pred, limit=20):
+    t0 = time.time()
+    while time.time() - t0 < limit:
+        hits = [m for m in PUSHED if pred(m)]
+        if hits: return hits
+        time.sleep(0.3)
+    return []
+reg = lambda token, t, platform="web", lang="ar": call("POST", "/rest/v1/rpc/register_push_device", token,
+    body={"p_token": t, "p_platform": platform, "p_lang": lang})
+TOK_AR = f"tok-ar-{TAG}-" + "x" * 30
+TOK_EN = f"tok-en-{TAG}-" + "y" * 30
+st, body = reg(None, TOK_AR)
+check("PUSH: a guest cannot register a device", st >= 400, (st, body))
+st, body = reg(AD, TOK_AR)
+check("PUSH: the administrator does not get citizen push", st >= 400, (st, body))
+st, body = reg(PP, "short")
+check("PUSH: a bad token is refused", st >= 400, (st, body))
+st, body = reg(PP, TOK_AR, platform="fridge")
+check("PUSH: an unknown platform is refused", st >= 400, (st, body))
+st, body = reg(PP, TOK_AR)
+st2, body2 = reg(PP, TOK_EN, platform="android", lang="en")
+check("PUSH: a citizen registers his devices (web ar, android en)", st in (200, 204) and st2 in (200, 204), (st, body, st2, body2))
+st, rows = call("GET", "/rest/v1/push_devices?select=token,lang,platform", PP)
+mine = {r["token"]: r for r in rows} if st == 200 else {}
+check("PUSH: he reads his devices with their language",
+      mine.get(TOK_AR, {}).get("lang") == "ar" and mine.get(TOK_EN, {}).get("lang") == "en"
+      and mine.get(TOK_EN, {}).get("platform") == "android", rows)
+st, rows = call("GET", "/rest/v1/push_devices?select=token", tok["newbie"])
+check("PUSH: nobody else reads them", st == 200 and rows == [], (st, rows))
+st, body = call("POST", "/rest/v1/push_devices", PP, body={"token": "z" * 40, "profile_id": ids["citizen"]})
+check("PUSH: nobody writes the table directly", st >= 400, (st, body))
+for i in range(11):
+    reg(PP, f"many-{TAG}-{i:02d}-" + "m" * 30)
+code, n_dev = sql(f"select count(*) from public.push_devices where profile_id = '{ids['citizen']}'")
+check("PUSH: at most 10 devices per account", n_dev == "10", n_dev)
+code, kept = sql(f"select count(*) from public.push_devices where token in ('{TOK_AR}', '{TOK_EN}')")
+sql(f"delete from public.push_devices where token like 'many-{TAG}-%'")
+reg(PP, TOK_AR); reg(PP, TOK_EN, platform="android", lang="en")
+st, body = call("POST", "/rest/v1/rpc/set_push_config", AD, body={"p_url": "http://evil", "p_secret": "x"})
+check("PUSH: nobody sets the push address through the API", st >= 400, (st, body))
+
+# push is OFF until it is set: nothing is sent
+PUSHED.clear()
+sql(f"select public._notify_citizen('{ME}', 'announcement', '{{\"title\": \"Off {TAG}\", \"body\": \"x\"}}'::jsonb)")
+time.sleep(3)
+check("PUSH: not set up -> nothing is sent, the notification is still saved",
+      not PUSHED and sql(f"select count(*) from public.notifications where data->>'title' = 'Off {TAG}'")[1] == "1", PUSHED[:1])
+
+code, out = sql("select public.set_push_config('http://supabase_kong_local-stack:8000/functions/v1/send-push', 'local-push-secret-123')")
+check("PUSH: the database owner sets the push address (Vault)", code == 0, out)
+PUSHED.clear()
+sql(f"select public._notify_citizen('{ME}', 'payment', '{{\"amount\": 1250, \"currency\": \"USD\", \"receipt_number\": \"RCP-PUSH-{TAG}\"}}'::jsonb)")
+hits = pushed_until(lambda m: m.get("data", {}).get("kind") == "payment" and m.get("token") in (TOK_AR, TOK_EN))
+got = {m["token"]: m for m in hits}
+time.sleep(1); got.update({m["token"]: m for m in PUSHED if m.get("data", {}).get("kind") == "payment"})
+ar_, en_ = got.get(TOK_AR, {}), got.get(TOK_EN, {})
+check("PUSH: a notification is pushed to each of his devices", TOK_AR in got and TOK_EN in got, list(got))
+check("PUSH: ... in Arabic on the Arabic device",
+      ar_.get("notification", {}).get("title") == "تم استلام دفعة: 1,250 USD"
+      and ar_.get("notification", {}).get("body") == f"إيصال RCP-PUSH-{TAG}"
+      and ar_.get("webpush", {}).get("notification", {}).get("dir") == "rtl", ar_)
+check("PUSH: ... in English on the English device",
+      en_.get("notification", {}).get("title") == "Payment received: 1,250 USD"
+      and en_.get("notification", {}).get("body") == f"Receipt RCP-PUSH-{TAG}", en_)
+check("PUSH: ... it opens the app (link) and is marked urgent",
+      ar_.get("webpush", {}).get("fcm_options", {}).get("link") == "http://127.0.0.1:8082/"
+      and ar_.get("android", {}).get("priority") == "high", ar_.get("webpush"))
+check("PUSH: nobody else's device gets it", all(m["token"] in (TOK_AR, TOK_EN) for m in PUSHED), [m["token"] for m in PUSHED])
+
+# a fee reminder text
+PUSHED.clear()
+sql(f"select public._notify_citizen('{ME}', 'fee_due_soon', '{{\"fee_name\": \"Waste\", \"year\": 2026, \"month\": 12, \"days\": 2, \"amount\": 10, \"currency\": \"USD\", \"due_date\": \"2026-12-08\", \"household\": true}}'::jsonb)")
+hits = pushed_until(lambda m: m.get("token") == TOK_AR and m.get("data", {}).get("kind") == "fee_due_soon")
+n = hits[0]["notification"] if hits else {}
+check("PUSH: reminder text like the app ('بعد يومين', household)",
+      n.get("title") == "يستحق Waste 12/2026 بعد يومين" and "رسم على أسرتك" in n.get("body", ""), n)
+
+# a paper request text
+PUSHED.clear()
+sql(f"select public._notify_citizen('{ME}', 'service_request', '{{\"title\": \"Residence\", \"status\": \"rejected\", \"note\": \"Wrong name\", \"number\": \"TR-1\"}}'::jsonb)")
+hits = pushed_until(lambda m: m.get("token") in (TOK_AR, TOK_EN) and m.get("data", {}).get("kind") == "service_request")
+time.sleep(1)
+got = {m["token"]: m["notification"] for m in PUSHED if m.get("data", {}).get("kind") == "service_request"}
+check("PUSH: paper request text like the app (rejected, with the reason)",
+      got.get(TOK_AR, {}).get("title") == "تم رفض طلبك لـResidence" and got.get(TOK_AR, {}).get("body") == "السبب: Wrong name"
+      and got.get(TOK_EN, {}).get("title") == "Your request for Residence was rejected", got)
+
+# an announcement to everybody: one call, every device of every account
+reg(tok["newbie"], f"newbie-{TAG}-" + "n" * 30, lang="en")
+PUSHED.clear()
+st, cnt = call("POST", "/rest/v1/rpc/send_announcement", AD, body={"p_title": f"Push all {TAG}", "p_body": "Hello everybody"})
+hits = pushed_until(lambda m: m.get("notification", {}).get("title") == f"Push all {TAG}" and m.get("token", "").startswith("newbie-"))
+time.sleep(2)
+toks = {m["token"] for m in PUSHED if m.get("notification", {}).get("title") == f"Push all {TAG}"}
+check("PUSH: an announcement reaches the devices of every account", {TOK_AR, TOK_EN} <= toks and any(t.startswith("newbie-") for t in toks), toks)
+
+# a dead device (app removed) is forgotten
+DEAD = f"dead-{TAG}-" + "d" * 30
+reg(PP, DEAD)
+PUSHED.clear()
+sql(f"select public._notify_citizen('{ME}', 'new_bill', '{{\"invoice_number\": \"PUSH-{TAG}\"}}'::jsonb)")
+pushed_until(lambda m: m.get("token") == DEAD)
+t0 = time.time()
+while time.time() - t0 < 10 and sql(f"select count(*) from public.push_devices where token = '{DEAD}'")[1] != "0":
+    time.sleep(0.5)
+check("PUSH: Firebase says the device is gone -> it is removed",
+      sql(f"select count(*) from public.push_devices where token = '{DEAD}'")[1] == "0")
+check("PUSH: ... the good devices stay", sql(f"select count(*) from public.push_devices where token in ('{TOK_AR}', '{TOK_EN}')")[1] == "2")
+
+st, body = call("POST", "/functions/v1/send-push", None, body={"ids": [1]})
+check("PUSH: the push function refuses calls without the secret", st == 401, (st, body))
+
+st, body = call("POST", "/rest/v1/rpc/unregister_push_device", PP, body={"p_token": TOK_EN})
+code, left_ = sql(f"select count(*) from public.push_devices where token = '{TOK_EN}'")
+check("PUSH: logout / turn off removes the device", left_ == "0", (st, body, left_))
+st, body = call("POST", "/rest/v1/rpc/unregister_push_device", tok["newbie"], body={"p_token": TOK_AR})
+check("PUSH: ... nobody removes somebody else's device", sql(f"select count(*) from public.push_devices where token = '{TOK_AR}'")[1] == "1")
+sql("select public.set_push_config(null, null)")
+PUSHED.clear()
+sql(f"select public._notify_citizen('{ME}', 'new_bill', '{{\"invoice_number\": \"OFF-{TAG}\"}}'::jsonb)")
+time.sleep(3)
+check("PUSH: turned off again -> nothing is sent", not PUSHED, PUSHED[:1])
+pass  # the fake server stays up for the sign-up tests (35)
+
+# ---------------------------------------------------------------- paper requests (34)
+SV = lambda **kw: first(call("POST", "/rest/v1/services", AD, prefer=R, body={
+    "name": kw.get("name"), "category": "Certificates", "price": kw.get("price", 5),
+    "currency": kw.get("currency", "USD"), "is_active": kw.get("active", True),
+    "can_request": kw.get("can", True), "requirements": kw.get("req")})[1]).get("id")
+S_PAID = SV(name=f"Residence {TAG}", price=5, req="Bring your ID card")
+S_FREE = SV(name=f"Free paper {TAG}", price=0)
+S_LBP = SV(name=f"LBP paper {TAG}", price=150000, currency="LBP")
+S_OFF = SV(name=f"Office only {TAG}", can=False)
+S_STOP = SV(name=f"Stopped {TAG}", active=False)
+ask_paper = lambda token, svc, details=None: call("POST", "/rest/v1/rpc/request_service", token,
+                                                  body={"p_service": svc, "p_details": details})
+my_reqs = lambda token: call("POST", "/rest/v1/rpc/my_service_requests", token, body={})
+req_row = lambda rid: first(call("GET", f"/rest/v1/citizen_transactions?id=eq.{rid}", AD)[1])
+sr_notes = lambda: [n for n in (my_notes(PP, "service_request")[1] or [])]
+
+st, rows = call("GET", f"/rest/v1/services?id=eq.{S_PAID}&select=name,price,can_request,requirements", None)
+check("SERVREQ: guests see the papers with price and requirements",
+      st == 200 and first(rows).get("can_request") is True and first(rows).get("requirements") == "Bring your ID card", (st, rows))
+st, body = call("PATCH", f"/rest/v1/services?id=eq.{S_OFF}", PP, body={"can_request": True})
+check("SERVREQ: a citizen cannot make a paper requestable",
+      sql(f"select can_request from public.services where id = '{S_OFF}'")[1] == "f", (st, body))
+st, body = ask_paper(None, S_PAID)
+check("SERVREQ: a guest cannot request a paper", st >= 400, (st, body))
+st, body = ask_paper(tok["newbie"], S_PAID)
+check("SERVREQ: a not-verified account cannot request a paper", st >= 400 and "verified" in str(body), (st, body))
+st, body = ask_paper(PP, S_OFF)
+check("SERVREQ: a paper the admin did not open for the app is refused", st >= 400 and "cannot be requested" in str(body), (st, body))
+st, body = ask_paper(PP, S_STOP)
+check("SERVREQ: a stopped paper is refused", st >= 400 and "cannot be requested" in str(body), (st, body))
+st, body = ask_paper(PP, S_PAID, "x" * 1001)
+check("SERVREQ: details longer than 1000 are refused", st >= 400 and "1000" in str(body), (st, body))
+st, body = call("POST", "/rest/v1/citizen_transactions", PP, body={
+    "transaction_number": f"T{TAG}-X", "citizen_id": ME, "transaction_type": "x", "title": "x"})
+check("SERVREQ: nobody writes transactions directly", st >= 400, (st, body))
+
+st, Q1 = ask_paper(PP, S_PAID, "For the university")
+row = req_row(Q1) if isinstance(Q1, str) else {}
+check("SERVREQ: a verified citizen requests a paid paper",
+      st == 200 and row.get("status") == "pending" and row.get("requested_in_app") is True
+      and row.get("citizen_id") == ME and row.get("title") == f"Residence {TAG}"
+      and row.get("description") == "For the university" and str(row.get("transaction_number", "")).startswith("TR-"), (st, Q1, row))
+bill = first(call("GET", f"/rest/v1/invoices?id=eq.{row.get('invoice_id')}&select=*,invoice_items(*)", AD)[1])
+check("SERVREQ: ... a bill for its price is added (5 USD, his, with the service line)",
+      num(bill.get("total_amount")) == 5 and bill.get("currency") == "USD" and bill.get("citizen_id") == ME
+      and bill.get("status") == "unpaid" and len(bill.get("invoice_items") or []) == 1
+      and bill["invoice_items"][0].get("service_id") == S_PAID, bill)
+st, body = ask_paper(PP, S_PAID)
+check("SERVREQ: one open request per paper", st >= 400 and "already have an open request" in str(body), (st, body))
+
+st, Q2 = ask_paper(PP, S_FREE)
+check("SERVREQ: a free paper has no bill", st == 200 and req_row(Q2).get("invoice_id") is None, (st, Q2))
+st, Q3 = ask_paper(PP, S_LBP)
+b3 = first(call("GET", f"/rest/v1/invoices?id=eq.{req_row(Q3).get('invoice_id')}", AD)[1])
+check("SERVREQ: an LBP paper gets an LBP bill (never converted)",
+      num(b3.get("total_amount")) == 150000 and b3.get("currency") == "LBP", b3)
+
+st, rows = my_reqs(PP)
+mine = {r["id"]: r for r in rows} if st == 200 else {}
+check("SERVREQ: he reads his requests with the bill",
+      Q1 in mine and mine[Q1].get("invoice_number") == bill.get("invoice_number")
+      and num(mine[Q1].get("total_amount")) == 5 and mine[Q1].get("status") == "pending", rows)
+check("SERVREQ: ... never the office's internal notes", all("notes" not in r for r in rows), rows[:1])
+st, rows = my_reqs(tok["newbie"])
+check("SERVREQ: nobody else reads them", st == 200 and rows == [], (st, rows))
+
+# the admin moves it on -> notified
+sql("delete from public.notifications where kind = 'service_request'")
+st, _ = call("PATCH", f"/rest/v1/citizen_transactions?id=eq.{Q1}", AD, body={"status": "processing"})
+n = sr_notes()
+check("SERVREQ: processing -> the citizen is notified",
+      n and n[0]["data"]["status"] == "processing" and n[0]["data"]["title"] == f"Residence {TAG}", n[:1])
+st, body = call("POST", "/rest/v1/rpc/cancel_my_service_request", PP, body={"p_id": Q1})
+check("SERVREQ: he cannot cancel once the office started", st >= 400 and "cannot be cancelled" in str(body), (st, body))
+call("PATCH", f"/rest/v1/citizen_transactions?id=eq.{Q1}", AD, body={"status": "approved"})
+call("PATCH", f"/rest/v1/citizen_transactions?id=eq.{Q1}", AD, body={"status": "completed", "status_note": "Ready at the office"})
+n = sr_notes()
+check("SERVREQ: completed -> notified with the note",
+      n and n[0]["data"]["status"] == "completed" and n[0]["data"]["note"] == "Ready at the office", n[:1])
+check("SERVREQ: ... the bill is kept (the paper was given)",
+      first(call("GET", f"/rest/v1/invoices?id=eq.{bill.get('id')}", AD)[1]).get("status") == "unpaid")
+
+# rejected by the admin -> bill cancelled
+st, body = call("PATCH", f"/rest/v1/citizen_transactions?id=eq.{Q3}", AD, body={"status": "rejected", "status_note": "Not registered in Sweissa"})
+b3 = first(call("GET", f"/rest/v1/invoices?id=eq.{b3.get('id')}", AD)[1])
+n = sr_notes()
+check("SERVREQ: rejected -> the unpaid bill is cancelled",
+      st in (200, 204) and b3.get("status") == "cancelled" and b3.get("cancel_reason") == "The request was rejected.", (st, body, b3))
+check("SERVREQ: ... and he is notified with the reason",
+      n and n[0]["data"]["status"] == "rejected" and n[0]["data"]["note"] == "Not registered in Sweissa", n[:1])
+
+# reopened by the admin -> a new bill (the old one stays cancelled)
+call("PATCH", f"/rest/v1/citizen_transactions?id=eq.{Q3}", AD, body={"status": "processing"})
+nb = req_row(Q3).get("invoice_id")
+b3n = first(call("GET", f"/rest/v1/invoices?id=eq.{nb}", AD)[1])
+check("SERVREQ: reopened -> a new unpaid bill at the price (150,000 LBP)",
+      nb and nb != b3.get("id") and b3n.get("status") == "unpaid" and num(b3n.get("total_amount")) == 150000
+      and b3n.get("currency") == "LBP", (nb, b3n))
+check("SERVREQ: ... the old bill stays cancelled",
+      first(call("GET", f"/rest/v1/invoices?id=eq.{b3.get('id')}", AD)[1]).get("status") == "cancelled")
+call("PATCH", f"/rest/v1/citizen_transactions?id=eq.{Q3}", AD, body={"status": "rejected", "status_note": "Not registered in Sweissa"})
+
+# cancelled by him while pending
+st, Q4 = ask_paper(PP, S_PAID, "again")
+b4 = req_row(Q4).get("invoice_id")
+st, body = call("POST", "/rest/v1/rpc/cancel_my_service_request", tok["newbie"], body={"p_id": Q4})
+check("SERVREQ: nobody cancels somebody else's request", st >= 400 and req_row(Q4).get("status") == "pending", (st, body))
+cnt_before = len(sr_notes())
+st, body = call("POST", "/rest/v1/rpc/cancel_my_service_request", PP, body={"p_id": Q4})
+r4 = req_row(Q4)
+check("SERVREQ: he cancels his pending request",
+      st in (200, 204) and r4.get("status") == "rejected" and r4.get("cancelled_by_citizen") is True
+      and r4.get("status_note") == "Cancelled by the citizen.", (st, body, r4))
+check("SERVREQ: ... its bill is cancelled and he is not notified about his own action",
+      first(call("GET", f"/rest/v1/invoices?id=eq.{b4}", AD)[1]).get("status") == "cancelled"
+      and len(sr_notes()) == cnt_before)
+call("PATCH", f"/rest/v1/citizen_transactions?id=eq.{Q4}", AD, body={"status": "pending"})
+check("SERVREQ: reopened by the admin -> no longer 'cancelled by the citizen'", req_row(Q4).get("cancelled_by_citizen") is False)
+
+# a paid bill is never cancelled by a rejection
+st, Q5 = ask_paper(PP, S_LBP)
+b5 = req_row(Q5).get("invoice_id")
+call("POST", "/rest/v1/payments", AD, prefer=R, body={"invoice_id": b5, "amount": 50000, "currency": "LBP", "payment_method": "cash"})
+call("PATCH", f"/rest/v1/citizen_transactions?id=eq.{Q5}", AD, body={"status": "rejected", "status_note": "Wrong paper"})
+check("SERVREQ: a bill with a payment is not cancelled automatically",
+      first(call("GET", f"/rest/v1/invoices?id=eq.{b5}", AD)[1]).get("status") == "partially_paid")
+
+# (the requests above count in the 5 a day: start a fresh day)
+sql(f"update public.citizen_transactions set created_at = created_at - interval '2 days' where citizen_id = '{ME}' and requested_in_app")
+# files (photos / PDF) with the request
+UID = ids["citizen"]
+pdf = b"%PDF-1.4\n" + b"0" * 200
+F1 = f"paper-requests/{UID}/{PTAG}-id.png"
+F2 = f"paper-requests/{UID}/{PTAG}-old.pdf"
+st1, b1 = upload(PP, "private-files", F1, png, "image/png")
+st2, b2 = upload(PP, "private-files", F2, pdf, "application/pdf")
+check("SERVREQ: a verified citizen uploads a photo and a PDF in his folder", st1 in (200, 201) and st2 in (200, 201), (st1, b1, st2, b2))
+st, body = upload(PP, "private-files", f"paper-requests/{ids['newbie']}/{PTAG}.png", png, "image/png")
+check("SERVREQ: ... not in somebody else's folder", st >= 400, (st, body))
+st, body = upload(tok["newbie"], "private-files", f"paper-requests/{ids['newbie']}/{PTAG}.png", png, "image/png")
+check("SERVREQ: a not-verified account cannot upload request files", st >= 400, (st, body))
+st, body = upload(PP, "private-files", f"paper-requests/{UID}/{PTAG}.exe", png, "application/octet-stream")
+check("SERVREQ: only photos / PDF", st >= 400, (st, body))
+ask_full = lambda token, svc, **kw: call("POST", "/rest/v1/rpc/request_service", token, body={"p_service": svc, **kw})
+st, body = ask_full(PP, S_FREE, p_files=[f"private-files/paper-requests/{ids['newbie']}/x.png"])
+check("SERVREQ: a file outside his folder is refused", st >= 400 and "could not be found" in str(body), (st, body))
+st, body = ask_full(PP, S_FREE, p_files=[f"private-files/paper-requests/{UID}/missing.png"])
+check("SERVREQ: a file that was never uploaded is refused", st >= 400 and "could not be found" in str(body), (st, body))
+st, body = ask_full(PP, S_FREE, p_files=[f"private-files/{F1}"] * 2)
+check("SERVREQ: the same file twice is refused", st >= 400 and "twice" in str(body), (st, body))
+st, body = ask_full(PP, S_FREE, p_files=[f"private-files/paper-requests/{UID}/{i}.png" for i in range(6)])
+check("SERVREQ: at most 5 files", st >= 400 and "at most 5" in str(body), (st, body))
+sql(f"update public.citizen_transactions set status = 'rejected', status_note = 'x' where id = '{Q2}'")
+st, QF = ask_full(PP, S_FREE, p_files=[f"private-files/{F1}", f"private-files/{F2}"])
+check("SERVREQ: request with 2 files -> saved on the request",
+      st == 200 and req_row(QF).get("attachments") == [f"private-files/{F1}", f"private-files/{F2}"], (st, QF))
+mine = {r["id"]: r for r in my_reqs(PP)[1]}
+check("SERVREQ: ... he sees his files in his requests", len(mine.get(str(QF), {}).get("attachments") or []) == 2, mine.get(str(QF)))
+st, _ = fetch(f"/storage/v1/object/private-files/{F1}", AD)
+check("SERVREQ: ... the admin can open them", st == 200, st)
+st, _ = fetch(f"/storage/v1/object/private-files/{F1}", tok["newbie"])
+check("SERVREQ: ... nobody else can", st >= 400, st)
+sql(f"update public.citizen_transactions set status = 'rejected', status_note = 'x' where id = '{QF}'")
+
+# (the requests above count in the 5 a day: start a fresh day)
+sql(f"update public.citizen_transactions set created_at = created_at - interval '2 days' where citizen_id = '{ME}' and requested_in_app")
+# for somebody else
+old_hh = sql(f"select coalesce(household_id::text, '') from public.citizens where id = '{ME}'")[1]
+# his own household (made by an earlier section) or a new one
+HH = old_hh or sql(f"insert into public.households (household_number) values ('T{TAG}-SR') returning id")[1].splitlines()[0]
+sql(f"update public.citizens set household_id = '{HH}' where id = '{ME}'")
+KID = sql(f"insert into public.citizens (full_name, household_id, household_role) values ('Kid {TAG}', '{HH}', 'child') returning id")[1].splitlines()[0]
+STRANGER = sql(f"insert into public.citizens (full_name) values ('Stranger {TAG}') returning id")[1].splitlines()[0]
+st, rows = call("POST", "/rest/v1/rpc/my_household_choices", PP, body={})
+check("SERVREQ: he sees the other members of his household (not himself)",
+      st == 200 and f"Kid {TAG}" in [r["full_name"] for r in rows] and all(r["id"] != ME for r in rows), (st, rows))
+st, rows = call("POST", "/rest/v1/rpc/my_household_choices", tok["newbie"], body={})
+check("SERVREQ: ... a not-verified account sees nobody", st == 200 and rows == [], (st, rows))
+st, body = ask_full(PP, S_PAID, p_for_citizen=STRANGER)
+check("SERVREQ: not for a person outside his household", st >= 400 and "not in your household" in str(body), (st, body))
+st, body = ask_full(PP, S_PAID, p_for_name="Ali Hassan")
+check("SERVREQ: someone else needs the relationship too", st >= 400 and "related" in str(body), (st, body))
+st, body = ask_full(PP, S_PAID, p_for_citizen=KID, p_for_name="Ali Hassan", p_for_relation="cousin")
+check("SERVREQ: not both a household member and a typed name", st >= 400 and "Choose who" in str(body), (st, body))
+st, QK = ask_full(PP, S_PAID, p_for_citizen=KID)
+st2, QO = ask_full(PP, S_PAID, p_for_name="  Ali   Hassan ", p_for_relation="Cousin")
+check("SERVREQ: the same paper for his son and for his cousin (and still his own open one)",
+      st == 200 and st2 == 200, (st, QK, st2, QO))
+st, body = ask_full(PP, S_PAID, p_for_citizen=KID)
+check("SERVREQ: ... but one open request per person", st >= 400 and "already have an open request" in str(body), (st, body))
+mine = {r["id"]: r for r in my_reqs(PP)[1]}
+check("SERVREQ: his list says who each one is for",
+      mine.get(str(QK), {}).get("for_name") == f"Kid {TAG}" and mine.get(str(QK), {}).get("for_relation") == "child"
+      and mine.get(str(QO), {}).get("for_name") == "Ali Hassan" and mine.get(str(QO), {}).get("for_relation") == "Cousin", (QK, QO))
+bk = first(call("GET", f"/rest/v1/invoices?id=eq.{req_row(QK).get('invoice_id')}", AD)[1])
+check("SERVREQ: ... the bill is his, and says who it is for",
+      bk.get("citizen_id") == ME and f"Kid {TAG}" in str(bk.get("description")), bk)
+sql("delete from public.notifications where kind = 'service_request'")
+call("PATCH", f"/rest/v1/citizen_transactions?id=eq.{QO}", AD, body={"status": "processing"})
+n = sr_notes()
+check("SERVREQ: the notification says who it is for", n and n[0]["data"].get("for") == "Ali Hassan", n[:1])
+sql(f"update public.citizen_transactions set status = 'rejected', status_note = 'x' where id in ('{QK}', '{QO}')")
+sql(f"update public.citizens set household_id = {('null' if not old_hh else repr(old_hh))} where id = '{ME}'")
+sql(f"delete from public.citizen_transactions where for_citizen_id in ('{KID}', '{STRANGER}')")
+sql(f"delete from public.citizens where id in ('{KID}', '{STRANGER}')")
+if not old_hh:
+    sql(f"delete from public.households where id = '{HH}'")
+
+# 5 a day
+sql(f"update public.citizen_transactions set status = 'rejected', status_note = 'x' where citizen_id = '{ME}' and requested_in_app")
+for i in range(5 - int(sql(f"select count(*) from public.citizen_transactions where citizen_id = '{ME}' and requested_in_app and created_at > now() - interval '24 hours'")[1])):
+    ask_paper(PP, S_FREE); sql(f"update public.citizen_transactions set status = 'rejected', status_note = 'x' where citizen_id = '{ME}' and requested_in_app")
+st, body = ask_paper(PP, S_FREE)
+check("SERVREQ: at most 5 requests a day", st >= 400 and "Too many" in str(body), (st, body))
+
+# tidy
+sql(f"delete from public.citizen_transactions where citizen_id = '{ME}' and requested_in_app")
+sql(f"delete from public.payments where invoice_id in (select invoice_id from public.invoice_items where service_id in (select id from public.services where name like '%{TAG}'))")
+sql(f"delete from public.invoices where id in (select invoice_id from public.invoice_items where service_id in (select id from public.services where name like '%{TAG}'))")
+sql(f"delete from public.services where name like '%{TAG}'")
+sql("delete from public.notifications where kind = 'service_request'")
+
+# ---------------------------------------------------------------- WhatsApp sign-up (35)
+def su_clean():
+    sql(OVERRIDE.format("delete from auth.users where email like '9617100909_@app.local';"))
+    sql("delete from private.phone_codes where phone like '9617100909_' or phone like '96171009333'")
+su_clean()
+def su(**body):
+    return call("POST", "/functions/v1/signup", None, body=body)
+def wa_code(phone_intl, limit=15):
+    t0 = time.time()
+    while time.time() - t0 < limit:
+        hits = [m for m in WA if m.get("chatId") == f"{phone_intl}@c.us"]
+        if hits:
+            import re as _re
+            m = _re.search(r"\b(\d{6})\b", hits[-1].get("message", ""))
+            return m.group(1) if m else None
+        time.sleep(0.3)
+    return None
+
+st, body = su(action="send_code", phone="12")
+check("SIGNUP: a wrong number is refused", st == 400 and body.get("error") == "bad_phone", (st, body))
+st, body = su(action="send_code", phone=PHONES["citizen"])
+check("SIGNUP: a number that has an account gets 'log in instead'",
+      st == 400 and body.get("error") == "has_account", (st, body))
+st, body = su(action="send_code", phone="71 009 091")
+code1 = wa_code("96171009091")
+check("SIGNUP: the code is sent on WhatsApp to the international number",
+      st == 200 and code1 is not None, (st, body, WA[-1:] if WA else None))
+check("SIGNUP: the WhatsApp message is in Arabic and English",
+      any("السويسة" in m.get("message", "") and "Sweissa" in m.get("message", "") for m in WA), WA[-1:])
+st, body = su(action="send_code", phone="71009091")
+check("SIGNUP: a new code only after a minute", st == 429 and body.get("error") == "wait", (st, body))
+code, plain = sql(f"select count(*) from private.phone_codes where phone = '96171009091' and code_hash = '{code1}'")
+check("SIGNUP: only a hash of the code is kept", plain == "0", plain)
+st, body = call("POST", "/rest/v1/rpc/phone_code_issue", None, body={"p_phone": "71009092", "p_purpose": "signup"})
+check("SIGNUP: a guest cannot make codes himself", st >= 400, (st, body))
+st, body = call("POST", "/rest/v1/rpc/phone_code_check", tok["citizen"],
+                body={"p_phone": "71009091", "p_purpose": "signup", "p_code": "000000"})
+check("SIGNUP: a user cannot check codes himself", st >= 400, (st, body))
+st, body = su(action="send_code", phone="71009099")
+check("SIGNUP: a number not on WhatsApp gets a clear answer",
+      st == 400 and body.get("error") == "not_whatsapp", (st, body))
+
+good = dict(action="create_account", phone="71009091", full_name="Nadia Signup", password="Signup-2026")
+st, body = su(**{**good, "code": code1, "password": "short"})
+check("SIGNUP: a short password is refused", st == 400 and body.get("error") == "bad_password", (st, body))
+st, body = su(**{**good, "code": code1, "full_name": " a "})
+check("SIGNUP: a name is needed", st == 400 and body.get("error") == "bad_name", (st, body))
+wrong = "000000" if code1 != "000000" else "111111"
+st, body = su(**{**good, "code": wrong})
+check("SIGNUP: a wrong code is refused", st == 400 and body.get("error") == "wrong_code", (st, body))
+st, body = su(**{**good, "code": code1})
+check("SIGNUP: the right code creates the account", st == 200 and body.get("ok") is True, (st, body))
+st, t = call("POST", "/auth/v1/token?grant_type=password",
+             body={"email": "96171009091@app.local", "password": "Signup-2026"})
+NT = t.get("access_token") if st == 200 else None
+NUID = (t.get("user") or {}).get("id") if st == 200 else None
+check("SIGNUP: he logs in with his number and password", NT is not None, (st, t))
+code, row = sql("select p.role || '|' || p.awaiting_approval || '|' || p.must_change_password || '|' || p.is_active "
+                "from public.profiles p join auth.users u on u.id = p.id where u.email = '96171009091@app.local'")
+check("SIGNUP: the account is a user that waits for the admin", row == "user|true|false|true", row)
+st, body = call("POST", "/rest/v1/rpc/login_email", None, body={"p_phone": "71 009 091"})
+check("SIGNUP: he can log in with the local form of the number", body == "96171009091@app.local", (st, body))
+st, body = su(**{**good, "code": code1})
+check("SIGNUP: a code works only once", st == 400 and body.get("error") in ("expired_code", "has_account"), (st, body))
+st, body = su(action="send_code", phone="71009091")
+check("SIGNUP: no second sign-up for the same number", st == 400 and body.get("error") == "has_account", (st, body))
+st, body = call("POST", "/rest/v1/rpc/is_ready_user", NT, body={})
+check("SIGNUP: a waiting account is not a ready user", st == 200 and body is False, (st, body))
+st, body = call("POST", "/rest/v1/rpc/my_citizen_record", NT, body={})
+check("SIGNUP: a waiting account sees no citizen record", st == 200 and body == [], (st, body))
+
+# 5 wrong tries, then even the right code is refused
+su(action="send_code", phone="71009092")
+code2 = wa_code("96171009092")
+bad2 = "000000" if code2 != "000000" else "111111"
+for _ in range(4):
+    su(action="create_account", phone="71009092", code=bad2, full_name="Try Five", password="Signup-2026")
+st, body = su(action="create_account", phone="71009092", code=bad2, full_name="Try Five", password="Signup-2026")
+check("SIGNUP: the 5th wrong code blocks the code", body.get("error") == "too_many_tries", (st, body))
+st, body = su(action="create_account", phone="71009092", code=code2, full_name="Try Five", password="Signup-2026")
+check("SIGNUP: after 5 wrong codes the right one does not work", st == 400 and body.get("error") == "too_many_tries", (st, body))
+code, n = sql("select count(*) from auth.users where email = '96171009092@app.local'")
+check("SIGNUP: no account was made", n == "0", n)
+# an old code
+sql("update private.phone_codes set created_at = now() - interval '2 minutes' where phone = '96171009092'")
+su(action="send_code", phone="71009092")
+code3 = wa_code("96171009092")
+time.sleep(0.5)
+code3 = wa_code("96171009092")
+sql("update private.phone_codes set expires_at = now() - interval '1 second' where phone = '96171009092' and used_at is null")
+st, body = su(action="create_account", phone="71009092", code=code3, full_name="Try Five", password="Signup-2026")
+check("SIGNUP: an expired code is refused", st == 400 and body.get("error") == "expired_code", (st, body))
+# 5 codes a day
+sql("insert into private.phone_codes (phone, purpose, code_hash, created_at, expires_at, used_at) "
+    "select '96171009333', 'signup', 'x', now() - interval '2 hours', now(), now() from generate_series(1, 5)")
+code, out = sql("select public.phone_code_issue('71009333', 'signup', null)")
+check("SIGNUP: at most 5 codes a day for a number", code != 0 and "Too many codes" in out, out)
+# 20 codes an hour from one connection
+sql("insert into private.phone_codes (phone, purpose, code_hash, ip, created_at, expires_at, used_at) "
+    "select '96171009' || (100 + g), 'signup', 'x', '10.9.9.9', now() - interval '5 minutes', now(), now() from generate_series(1, 20) g")
+code, out = sql("select public.phone_code_issue('71009094', 'signup', '10.9.9.9')")
+check("SIGNUP: at most 20 codes an hour from one connection", code != 0 and "Too many codes from this connection" in out, out)
+sql("delete from private.phone_codes where ip = '10.9.9.9'")
+
+# the account request, with the photo of his ID card
+REQ_BODY = {"full_name": "Nadia Signup", "father_name": "Fadi", "mother_name": "Mona",
+            "date_of_birth": "1990-05-04", "gender": "female", "national_id": "778899",
+            "address": "Main street", "neighborhood": "North"}
+st, body = upload(NT, "private-files", f"account-requests/{ids['citizen']}/x.jpg", b"\xff\xd8\xff", "image/jpeg")
+check("SIGNUP: he cannot upload into someone else's folder", st >= 400, (st, body))
+st, body = upload(tok["citizen"], "private-files", f"account-requests/{ids['citizen']}/x.jpg", b"\xff\xd8\xff", "image/jpeg")
+check("SIGNUP: an account that does not wait cannot upload an ID photo", st >= 400, (st, body))
+st, body = upload(NT, "private-files", f"account-requests/{NUID}/id.pdf", b"%PDF-1.4", "application/pdf")
+check("SIGNUP: the ID photo must be an image", st >= 400, (st, body))
+st, body = upload(NT, "private-files", f"account-requests/{NUID}/id.jpg", b"\xff\xd8\xff\xe0", "image/jpeg")
+check("SIGNUP: he uploads the photo of his ID", st in (200, 201), (st, body))
+st, body = call("POST", "/rest/v1/account_requests", NT, prefer=R,
+                body={**REQ_BODY, "id_photo": "private-files/paper-requests/x/y.jpg"})
+check("SIGNUP: the request cannot point at another file", st >= 400 and "photo" in str(body), (st, body))
+st, body = call("POST", "/rest/v1/account_requests", NT, prefer=R,
+                body={**REQ_BODY, "id_photo": f"private-files/account-requests/{NUID}/missing.jpg"})
+check("SIGNUP: the request cannot point at a photo that is not there", st >= 400, (st, body))
+st, rows = call("POST", "/rest/v1/account_requests", NT, prefer=R,
+                body={**REQ_BODY, "id_photo": f"private-files/account-requests/{NUID}/id.jpg", "phone": "70000002"})
+NREQ = first(rows)
+check("SIGNUP: he sends his request; the phone is his own, not typed",
+      st == 201 and NREQ.get("status") == "pending" and NREQ.get("phone") == "96171009091", (st, rows))
+st, rows = call("PATCH", f"/rest/v1/account_requests?id=eq.{NREQ.get('id')}", NT, prefer=R, body={"father_name": "X"})
+check("SIGNUP: he cannot change it while it waits", st >= 400 or rows == [], (st, rows))
+st, body = call("POST", "/rest/v1/rpc/account_request_ask_info", AD,
+                body={"p_request": NREQ.get("id"), "p_note": "Add your mother's full name"})
+st, rows = call("PATCH", f"/rest/v1/account_requests?id=eq.{NREQ.get('id')}", NT, prefer=R,
+                body={"mother_name": "Mona Haddad"})
+check("SIGNUP: after 'needs info' he completes it and it waits again",
+      st == 200 and first(rows).get("status") == "pending" and first(rows).get("mother_name") == "Mona Haddad", (st, rows))
+NCIT = new_citizen(f"Nadia Signup {TAG}")
+st, body = call("POST", "/rest/v1/rpc/account_request_link", AD,
+                body={"p_request": NREQ.get("id"), "p_citizen": NCIT["id"]})
+code, row = sql("select p.awaiting_approval from public.profiles p join auth.users u on u.id = p.id "
+                "where u.email = '96171009091@app.local'")
+st2, body2 = call("POST", "/rest/v1/rpc/is_ready_user", NT, body={})
+check("SIGNUP: the admin accepts him: linked and ready", st == 200 and row == "f" and body2 is True, (st, body, row, body2))
+code, kinds = sql(f"select string_agg(data->>'status', ',' order by created_at) from public.notifications "
+                  f"where kind = 'request_status' and profile_id = '{NUID}'")
+check("SIGNUP: he is told about 'needs info' and 'approved'", kinds == "needs_info,approved", kinds)
+
+# ---------------------------------------------------------------- forgot password (35)
+st, body = su(action="send_code", phone="71009098", purpose="reset")
+check("RESET: a number without an account gets 'create an account'",
+      st == 400 and body.get("error") == "no_account", (st, body))
+st, body = su(action="send_code", phone=PHONES["admin"], purpose="reset")
+check("RESET: never for the administrator's account", st == 400 and body.get("error") == "not_allowed", (st, body))
+code, n = sql("select count(*) from private.phone_codes where phone in ('96171009098', '9617" + PHONES["admin"][1:] + "', '961" + PHONES["admin"] + "')")
+check("RESET: no code is made for them", n == "0", n)
+st, old = call("POST", "/auth/v1/token?grant_type=password",
+               body={"email": "96171009091@app.local", "password": "Signup-2026"})
+OLD_RT = old.get("refresh_token") if st == 200 else None
+sql(OVERRIDE.format(f"update public.profiles set must_change_password = true where id = '{NUID}';"))
+n_before = len(WA)
+st, body = su(action="send_code", phone="71 009 091", purpose="reset")
+rcode = wa_code("96171009091")
+check("RESET: the code is sent on WhatsApp", st == 200 and len(WA) > n_before and rcode is not None, (st, body))
+check("RESET: the message says it is a password reset", "password reset" in WA[-1].get("message", ""), WA[-1:])
+st, body = su(action="create_account", phone="71009091", code=rcode, full_name="Nadia Again", password="Signup-2026")
+check("RESET: a reset code cannot create an account", st == 400, (st, body))
+st, body = su(action="reset_password", phone="71009091", code=rcode, password="short")
+check("RESET: a short password is refused", st == 400 and body.get("error") == "bad_password", (st, body))
+wrong = "000000" if rcode != "000000" else "111111"
+st, body = su(action="reset_password", phone="71009091", code=wrong, password="Reset-2027")
+check("RESET: a wrong code is refused", st == 400 and body.get("error") == "wrong_code", (st, body))
+st, body = su(action="reset_password", phone="71009091", code=rcode, password="Reset-2027")
+check("RESET: the right code sets the new password", st == 200 and body.get("ok") is True, (st, body))
+check("RESET: the old password no longer works", login("96171009091", "Signup-2026") is None)
+check("RESET: the new password works", login("96171009091", "Reset-2027") is not None)
+st, body = call("POST", "/auth/v1/token?grant_type=refresh_token", body={"refresh_token": OLD_RT})
+check("RESET: phones logged in with the old password are logged out", st >= 400, (st, body))
+code, mc = sql(f"select must_change_password from public.profiles where id = '{NUID}'")
+check("RESET: his own password now: no 'must change' reminder", mc == "f", mc)
+st, body = su(action="reset_password", phone="71009091", code=rcode, password="Reset-2028")
+check("RESET: a code works only once", st == 400 and body.get("error") == "expired_code", (st, body))
+# the admin account cannot be reset even with a code made before (checked again)
+code, out = sql(f"select public.phone_reset_account('{PHONES['admin']}') is null")
+check("RESET: the admin's account is never returned for a reset", out == "t", out)
+
+# tidy
+sql(f"delete from storage.objects where bucket_id = 'private-files' and name like 'account-requests/{NUID}/%'")
+sql(OVERRIDE.format(f"update public.citizens set profile_id = null where id = '{NCIT['id']}';"))
+sql(f"update public.citizens set archived_at = now(), archive_reason = 'test data' where id = '{NCIT['id']}'")
+su_clean()
+
+# ---------------------------------------------------------------- device move (36)
+CUID = ids["citizen"]
+DM_PHONES = "('96170000002', '96170000001', '96170000003', '96171009097')"
+code, saved_dev = sql(f"select coalesce(device_id, '') || '|' || coalesce(device_name, '') from public.profiles where id = '{CUID}'")
+def dm_clean():
+    sql(f"delete from public.device_moves where user_id = '{CUID}'")
+    sql(f"delete from private.phone_codes where phone in {DM_PHONES}")
+def dm(uid, dev, name="Test phone", token=None):
+    return call("POST", "/rest/v1/rpc/device_move", token, body={"p_user": uid, "p_device_id": dev, "p_device_name": name},
+                apikey=None if token else SERVICE)
+def dcode(phone, token=None):
+    return call("POST", "/rest/v1/rpc/phone_code_issue", token, body={"p_phone": phone, "p_purpose": "device"},
+                apikey=None if token else SERVICE)
+def dev_of(uid):
+    return sql(f"select device_id from public.profiles where id = '{uid}'")[1]
+def moves():
+    return int(sql(f"select count(*) from public.device_moves where user_id = '{CUID}'")[1])
+dm_clean()
+sql(f"update public.profiles set device_id = 'dev-A', device_name = 'Phone A', device_bound_at = now() where id = '{CUID}'")
+
+st, c1 = dcode("70000002")
+check("DEVICE: the server makes a 'device' code for an account's number",
+      st == 200 and isinstance(c1, str) and len(c1) == 6, (st, c1))
+code, out = sql("select purpose from private.phone_codes where phone = '96170000002' order by id desc limit 1")
+check("DEVICE: the code is stored as a 'device' code", out == "device", out)
+st, ok = call("POST", "/rest/v1/rpc/phone_code_check", apikey=SERVICE,
+              body={"p_phone": "70000002", "p_purpose": "device", "p_code": c1})
+check("DEVICE: the code is checked like the others", st == 200 and ok == "ok", (st, ok))
+st, body = call("POST", "/rest/v1/rpc/phone_code_check", apikey=SERVICE,
+                body={"p_phone": "70000002", "p_purpose": "reset", "p_code": c1})
+check("DEVICE: a device code is not a password reset code", body != "ok", (st, body))
+st, body = dcode(PHONES["admin"])
+check("DEVICE: never for the administrator's account", st >= 400 and "cannot be moved" in str(body), (st, body))
+st, body = dcode("71009097")
+check("DEVICE: a number without an account is refused", st >= 400 and "No account" in str(body), (st, body))
+st, body = dcode(PHONES["frozen_citizen"])
+check("DEVICE: a frozen account is refused", st >= 400 and "frozen" in str(body), (st, body))
+code, n = sql("select count(*) from private.phone_codes where phone in ('96170000001', '96170000003', '96171009097')")
+check("DEVICE: no code is made for them", n == "0", n)
+
+st, out = dm(CUID, "dev-B", "Phone B")
+check("DEVICE: the move links the new device", st == 200 and out == "ok" and dev_of(CUID) == "dev-B", (st, out, dev_of(CUID)))
+code, out = sql(f"select from_device_id || '>' || to_device_id || '|' || to_device_name from public.device_moves where user_id = '{CUID}'")
+check("DEVICE: the move is logged (from, to, name)", out == "dev-A>dev-B|Phone B", out)
+st, out = rpc("check_device", tok["citizen"], p_device_id="dev-A")
+check("DEVICE: the old device is now 'other device' (logged out)", out == "other_device", (st, out))
+st, out = rpc("check_device", tok["citizen"], p_device_id="dev-B")
+check("DEVICE: the new device works", out == "ok", (st, out))
+st, out = dm(CUID, "dev-B", "Phone B")
+check("DEVICE: moving to the same device changes nothing", out == "same" and moves() == 1, (st, out, moves()))
+
+dm(CUID, "dev-C"); st, out = dm(CUID, "dev-D")
+check("DEVICE: 3 moves in 30 days are allowed", out == "ok" and moves() == 3, (st, out, moves()))
+st, out = dm(CUID, "dev-E")
+check("DEVICE: the 4th move in 30 days is refused", out == "limit" and dev_of(CUID) == "dev-D", (st, out))
+st, body = dcode("70000002")
+check("DEVICE: after 3 moves no code is sent (contact the administration)",
+      st >= 400 and "3 times in 30 days" in str(body), (st, body))
+sql(f"update public.device_moves set moved_at = now() - interval '31 days' where user_id = '{CUID}'")
+st, out = dm(CUID, "dev-E")
+check("DEVICE: moves older than 30 days no longer count", out == "ok", (st, out))
+n_before = moves()
+rpc("admin_reset_device", tok["admin"], p_user_id=CUID)
+check("DEVICE: the admin's 'Reset device' is not counted as a move",
+      moves() == n_before and dev_of(CUID) == "", (moves(), dev_of(CUID)))
+
+st, out = dm(ids["admin"], "dev-X")
+check("DEVICE: the administrator's account is never moved", out == "not_allowed", (st, out))
+st, out = dm(ids["frozen_citizen"], "dev-X")
+check("DEVICE: a frozen account is not moved", out == "frozen", (st, out))
+st, out = dm("00000000-0000-0000-0000-000000000000", "dev-X")
+check("DEVICE: an unknown account is not moved", out == "no_profile", (st, out))
+st, out = dm(CUID, "  ")
+check("DEVICE: an empty device id is refused", st >= 400, (st, out))
+
+st, out = dm(CUID, "dev-HACK", token=tok["citizen"])
+check("DEVICE: a citizen cannot move an account himself", st >= 400 and dev_of(CUID) != "dev-HACK", (st, out))
+st, out = dm(CUID, "dev-HACK", token=tok["admin"])
+check("DEVICE: the admin's app cannot call the move either", st >= 400 and dev_of(CUID) != "dev-HACK", (st, out))
+st, out = call("POST", "/rest/v1/rpc/device_move", body={"p_user": CUID, "p_device_id": "dev-HACK"})
+check("DEVICE: a guest cannot move an account", st >= 400, (st, out))
+st, out = dcode("70000002", token=tok["citizen"])
+check("DEVICE: a citizen cannot make device codes", st >= 400, (st, out))
+st, rows = call("GET", f"/rest/v1/device_moves?user_id=eq.{CUID}", tok["citizen"])
+check("DEVICE: a citizen cannot read the move log", st == 200 and rows == [], (st, rows))
+st, rows = call("GET", f"/rest/v1/device_moves?user_id=eq.{CUID}", tok["admin"])
+check("DEVICE: the admin reads the move log", st == 200 and isinstance(rows, list) and len(rows) == n_before, (st, rows))
+st, out = call("POST", "/rest/v1/device_moves", tok["admin"],
+               body={"user_id": CUID, "to_device_id": "dev-FAKE"})
+check("DEVICE: nobody writes the move log by hand", st >= 400, (st, out))
+
+# ---- the Edge Function (signup): send the code, move the device
+dm_clean()
+sql(f"update public.profiles set device_id = 'dev-OLD', device_name = 'Old phone' where id = '{CUID}'")
+s_old = login_full(PHONES["citizen"])
+s_new = login_full(PHONES["citizen"])
+def sud(token, **body):
+    return call("POST", "/functions/v1/signup", token, body=body)
+n_before = len(WA)
+st, body = su(action="send_code", purpose="device", phone=PHONES["citizen"])
+check("DEVICE FN: a guest cannot ask for a device code", st == 401 and body.get("error") == "not_logged_in", (st, body))
+st, body = sud("not-a-token", action="send_code", purpose="device")
+check("DEVICE FN: a fake login is refused", st == 401 and body.get("error") == "not_logged_in", (st, body))
+st, body = su(action="move_device", code="123456", device_id="dev-X")
+check("DEVICE FN: a guest cannot move a device", st == 401 and body.get("error") == "not_logged_in", (st, body))
+check("DEVICE FN: nothing was sent for them", len(WA) == n_before, WA[n_before:])
+
+st, body = sud(s_new.get("access_token"), action="send_code", purpose="device", phone="71009097")
+dcode_wa = wa_code("96170000002")
+check("DEVICE FN: the code goes to the ACCOUNT's own WhatsApp (the typed number is ignored)",
+      st == 200 and dcode_wa is not None and not any(m.get("chatId", "").startswith("96171009097") for m in WA[n_before:]),
+      (st, body, WA[n_before:]))
+check("DEVICE FN: the message says it is a new device code", "new device" in WA[-1].get("message", ""), WA[-1:])
+st, body = sud(s_new.get("access_token"), action="move_device", code=dcode_wa, device_id="")
+check("DEVICE FN: a missing device id is refused", st == 400 and body.get("error") == "bad_device", (st, body))
+wrong = "000000" if dcode_wa != "000000" else "111111"
+st, body = sud(s_new.get("access_token"), action="move_device", code=wrong, device_id="dev-NEW")
+check("DEVICE FN: a wrong code is refused, nothing moves",
+      st == 400 and body.get("error") == "wrong_code" and dev_of(CUID) == "dev-OLD", (st, body))
+st, body = sud(s_new.get("access_token"), action="move_device", code=dcode_wa, device_id="dev-NEW", device_name="New browser")
+check("DEVICE FN: the right code moves the account to this device",
+      st == 200 and body.get("ok") is True and dev_of(CUID) == "dev-NEW", (st, body, dev_of(CUID)))
+code, out = sql(f"select from_device_name || '>' || to_device_name from public.device_moves where user_id = '{CUID}'")
+check("DEVICE FN: the move is logged", out == "Old phone>New browser", out)
+check("DEVICE FN: the old device is logged out (cannot renew its login)",
+      refresh(s_old.get("refresh_token")) >= 400)
+check("DEVICE FN: the new device stays logged in", refresh(s_new.get("refresh_token")) == 200)
+st, body = sud(s_new.get("access_token"), action="move_device", code=dcode_wa, device_id="dev-OTHER")
+check("DEVICE FN: a code works only once", st == 400 and body.get("error") == "expired_code", (st, body))
+s_adm = login_full(PHONES["admin"])
+st, body = sud(s_adm.get("access_token"), action="send_code", purpose="device")
+check("DEVICE FN: never for the administrator's account", st == 400 and body.get("error") == "not_allowed", (st, body))
+sql(f"insert into public.device_moves (user_id, to_device_id) select '{CUID}', 'dev-' || g from generate_series(1, 3) g")
+sql("delete from private.phone_codes where phone = '96170000002'")
+n_before = len(WA)
+s_new2 = login_full(PHONES["citizen"])
+st, body = sud(s_new2.get("access_token"), action="send_code", purpose="device")
+check("DEVICE FN: after 3 moves in 30 days: 'contact the administration', no code sent",
+      st == 429 and body.get("error") == "move_limit" and len(WA) == n_before, (st, body))
+
+# tidy: the citizen's device as before
+dm_clean()
+d_id, d_name = (saved_dev.split("|", 1) + [""])[:2]
+sql(f"update public.profiles set device_id = nullif('{d_id}', ''), device_name = nullif('{d_name}', '') where id = '{CUID}'")
+
 # ---------------------------------------------------------------- account deleted
 st, _ = call("DELETE", f"/auth/v1/admin/users/{ids['frozen_citizen']}", apikey=SERVICE)
 rows = call("GET", f"/rest/v1/citizens?id=eq.{frozen_cit.get('id')}", apikey=SERVICE)[1]
@@ -1509,6 +2886,8 @@ sql("update public.citizens set national_id = null, profile_id = null, "
     "'Nour Ali','Nour Copy','Bulk One','Bulk Two','Bulk Same Phone','Bulk Archived', "
     "'Admin As Resident')")
 cleanup()
+
+_srv.shutdown()
 
 # ---------------------------------------------------------------- report
 passed = sum(1 for ok, *_ in results if ok)

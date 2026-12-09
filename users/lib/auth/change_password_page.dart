@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../core/app_theme.dart';
 
 import '../l10n/app_localizations.dart';
 import 'auth_failure.dart';
@@ -14,9 +15,10 @@ class ChangePasswordPage extends StatefulWidget {
 }
 
 class _ChangePasswordPageState extends State<ChangePasswordPage> {
-  static const _minLength = 6;
+  static const _minLength = 8; // same rule as the admin app and the server
 
   final _formKey = GlobalKey<FormState>();
+  final _currentController = TextEditingController();
   final _passwordController = TextEditingController();
   final _confirmController = TextEditingController();
   bool _loading = false;
@@ -25,6 +27,7 @@ class _ChangePasswordPageState extends State<ChangePasswordPage> {
 
   @override
   void dispose() {
+    _currentController.dispose();
     _passwordController.dispose();
     _confirmController.dispose();
     super.dispose();
@@ -39,7 +42,10 @@ class _ChangePasswordPageState extends State<ChangePasswordPage> {
     });
 
     try {
-      await AuthService.changePassword(_passwordController.text);
+      await AuthService.changePassword(
+        currentPassword: _currentController.text,
+        newPassword: _passwordController.text,
+      );
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(content: Text(AppLocalizations.of(context).passwordChanged)),
@@ -68,7 +74,10 @@ class _ChangePasswordPageState extends State<ChangePasswordPage> {
     );
 
     return Scaffold(
-      appBar: AppBar(title: Text(t.changePassword)),
+      appBar: AppBar(
+        flexibleSpace: const AppBarGradient(),
+        title: Text(t.changePassword),
+      ),
       body: Center(
         child: SingleChildScrollView(
           padding: const EdgeInsets.all(24),
@@ -91,6 +100,16 @@ class _ChangePasswordPageState extends State<ChangePasswordPage> {
                   ),
                   const SizedBox(height: 32),
                   TextFormField(
+                    controller: _currentController,
+                    obscureText: _obscure,
+                    textInputAction: TextInputAction.next,
+                    decoration: field(t.currentPasswordLabel, Icons.lock_clock),
+                    validator: (v) => (v == null || v.isEmpty)
+                        ? t.currentPasswordRequired
+                        : null,
+                  ),
+                  const SizedBox(height: 16),
+                  TextFormField(
                     controller: _passwordController,
                     obscureText: _obscure,
                     textInputAction: TextInputAction.next,
@@ -99,6 +118,9 @@ class _ChangePasswordPageState extends State<ChangePasswordPage> {
                       if (v == null || v.isEmpty) return t.newPasswordRequired;
                       if (v.length < _minLength) {
                         return t.passwordMinLength(_minLength);
+                      }
+                      if (v == _currentController.text) {
+                        return t.errorSamePassword;
                       }
                       return null;
                     },

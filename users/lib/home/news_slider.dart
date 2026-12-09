@@ -10,11 +10,13 @@ import '../news/news_model.dart';
 class NewsSlider extends StatefulWidget {
   final List<News> items;
   final Duration interval;
+  final double aspectRatio;
 
   const NewsSlider({
     super.key,
     required this.items,
     this.interval = const Duration(seconds: 5),
+    this.aspectRatio = 16 / 10,
   });
 
   @override
@@ -70,7 +72,7 @@ class _NewsSliderState extends State<NewsSlider> {
     return Column(
       children: [
         AspectRatio(
-          aspectRatio: 16 / 10,
+          aspectRatio: widget.aspectRatio,
           // Pause auto-play while the user is touching the slider.
           child: Listener(
             onPointerDown: (_) => _timer?.cancel(),
@@ -119,8 +121,9 @@ class _NewsSlide extends StatelessWidget {
       padding: const EdgeInsets.symmetric(horizontal: 6),
       child: Card(
         clipBehavior: Clip.antiAlias,
-        elevation: 3,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+        elevation: 6,
+        shadowColor: Colors.black38,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(22)),
         child: InkWell(
           onTap: () => Navigator.of(context).push(
             MaterialPageRoute(builder: (_) => NewsDetailsPage(news: news)),
@@ -158,13 +161,14 @@ class _NewsSlide extends StatelessWidget {
                           vertical: 4,
                         ),
                         decoration: BoxDecoration(
-                          color: theme.colorScheme.primary,
+                          color: theme.colorScheme.secondary,
                           borderRadius: BorderRadius.circular(20),
                         ),
                         child: Text(
                           news.category!,
                           style: theme.textTheme.labelSmall?.copyWith(
-                            color: theme.colorScheme.onPrimary,
+                            color: theme.colorScheme.onSecondary,
+                            fontWeight: FontWeight.bold,
                           ),
                         ),
                       ),

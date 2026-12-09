@@ -14,6 +14,20 @@ final complaints = Resource(
   titleFields: const ['title'],
   fields: [
     F.ref('citizen_id', 'Citizen', citizenRef, list: true),
+    // sent from the users app by someone without a verified account
+    // (13_citizen_submissions.sql): no citizen, optional phone
+    const Field(
+      'from_guest',
+      'Sent by an unregistered person',
+      FieldType.boolean,
+      inList: true,
+      computed: true,
+    ),
+    F.phone(
+      'reporter_phone',
+      'Phone of the unregistered person',
+      computed: true,
+    ),
     F.text('title', 'Title', req: true, list: true, search: true),
     F.long('description', 'Description', req: true, search: true),
     F.text(

@@ -1,8 +1,9 @@
 import 'dart:async';
 
-import 'package:excel/excel.dart';
+import 'package:excel/excel.dart' hide Border;
 import 'package:flutter/material.dart';
 
+import '../app_theme.dart';
 import '../excel_save.dart';
 import 'crud_service.dart';
 import 'field.dart';
@@ -39,6 +40,7 @@ class ResourcePage extends StatefulWidget {
 
 class _ResourcePageState extends State<ResourcePage> {
   final _search = TextEditingController();
+  final _hScroll = ScrollController(); // wide tables scroll sideways
   Timer? _searchDelay; // search while typing, after a short pause
   final Map<String, String?> _filters = {};
   int _page = 0;
@@ -67,6 +69,7 @@ class _ResourcePageState extends State<ResourcePage> {
   void dispose() {
     _searchDelay?.cancel();
     _search.dispose();
+    _hScroll.dispose();
     super.dispose();
   }
 
@@ -220,6 +223,7 @@ class _ResourcePageState extends State<ResourcePage> {
   CellValue _excelCell(Field f, DbRow row) {
     final v = row[f.name];
     if (v == null) return TextCellValue('');
+    if (f.type == FieldType.phone) return TextCellValue('$v'); // as stored
     if (f.isNumber) {
       final n = toNum(v);
       if (n is int) return IntCellValue(n);
@@ -235,55 +239,66 @@ class _ResourcePageState extends State<ResourcePage> {
         .where((f) => f.searchable)
         .map((f) => low(tr(f.label)));
 
-    final toolbar = Wrap(
-      spacing: 12,
-      runSpacing: 12,
-      crossAxisAlignment: WrapCrossAlignment.center,
-      children: [
-        if (searchCols.isNotEmpty)
-          SizedBox(
-            width: widget.embedded ? 240 : 300,
-            child: TextField(
-              controller: _search,
-              decoration: InputDecoration(
-                hintText: tr('Search {what}', {
-                  'what': searchCols.take(3).join(', '),
-                }),
-                prefixIcon: const Icon(Icons.search),
-                border: OutlineInputBorder(),
-                isDense: true,
-                suffixIcon: IconButton(
-                  icon: Icon(Icons.clear, size: 18),
-                  tooltip: tr('Clear'),
-                  onPressed: () {
-                    _searchDelay?.cancel();
-                    _search.clear();
-                    _reloadFromStart();
-                  },
-                ),
+    final filters = <Widget>[
+      if (searchCols.isNotEmpty)
+        SizedBox(
+          width: widget.embedded ? 240 : 300,
+          child: TextField(
+            controller: _search,
+            decoration: InputDecoration(
+              filled: true,
+              fillColor: Colors.white,
+              contentPadding: const EdgeInsets.symmetric(vertical: 10),
+              hintText: tr('Search {what}', {
+                'what': searchCols.take(3).join(', '),
+              }),
+              prefixIcon: const Icon(Icons.search),
+              border: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(12),
+                borderSide: const BorderSide(color: AppColors.border),
               ),
-              onChanged: (_) {
-                _searchDelay?.cancel();
-                _searchDelay = Timer(
-                  const Duration(milliseconds: 400),
-                  _reloadFromStart,
-                );
-              },
-              onSubmitted: (_) {
-                _searchDelay?.cancel();
-                _reloadFromStart();
-              },
+              enabledBorder: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(12),
+                borderSide: const BorderSide(color: AppColors.border),
+              ),
+              isDense: true,
+              suffixIcon: _search.text.isEmpty
+                  ? null
+                  : IconButton(
+                      icon: Icon(Icons.clear, size: 18),
+                      tooltip: tr('Clear'),
+                      onPressed: () {
+                        _searchDelay?.cancel();
+                        _search.clear();
+                        _reloadFromStart();
+                      },
+                    ),
             ),
+            onChanged: (_) {
+              setState(() {}); // shows / hides the clear button
+              _searchDelay?.cancel();
+              _searchDelay = Timer(
+                const Duration(milliseconds: 400),
+                _reloadFromStart,
+              );
+            },
+            onSubmitted: (_) {
+              _searchDelay?.cancel();
+              _reloadFromStart();
+            },
           ),
-        for (final f in r.fields.where(
-          (f) =>
-              f.filter &&
-              f.type == FieldType.choice &&
-              !widget.fixed.containsKey(f.name),
-        ))
-          _filterDropdown(f),
-        if (r.archivable)
-          DropdownButton<ArchiveFilter>(
+        ),
+      for (final f in r.fields.where(
+        (f) =>
+            f.filter &&
+            f.type == FieldType.choice &&
+            !widget.fixed.containsKey(f.name),
+      ))
+        _filterDropdown(f),
+      if (r.archivable)
+        _pill(
+          active: _archive != ArchiveFilter.active,
+          child: DropdownButton<ArchiveFilter>(
             value: _archive,
             items: [
               DropdownMenuItem(
@@ -305,31 +320,53 @@ class _ResourcePageState extends State<ResourcePage> {
               _reloadFromStart();
             },
           ),
-        IconButton(
-          icon: const Icon(Icons.refresh),
-          tooltip: tr('Refresh'),
-          onPressed: _load,
         ),
-        if (r.canCreate)
-          FilledButton.icon(
-            icon: const Icon(Icons.add),
-            label: Text(tr('Add {item}', {'item': low(tr(r.singular))})),
-            onPressed: () => _openForm(),
-          ),
-        if (!widget.embedded && r.toolbarActions != null)
-          ...r.toolbarActions!(context, _reloadFromStart),
-        if (!widget.embedded)
-          OutlinedButton.icon(
-            icon: _exporting
-                ? const SizedBox(
-                    width: 16,
-                    height: 16,
-                    child: CircularProgressIndicator(strokeWidth: 2),
-                  )
-                : const Icon(Icons.download),
-            label: Text(tr('Export Excel')),
-            onPressed: _exporting ? null : _export,
-          ),
+      IconButton(
+        icon: const Icon(Icons.refresh),
+        tooltip: tr('Refresh'),
+        onPressed: _load,
+      ),
+    ];
+    final actions = <Widget>[
+      if (r.canCreate)
+        FilledButton.icon(
+          icon: const Icon(Icons.add),
+          label: Text(tr('Add {item}', {'item': low(tr(r.singular))})),
+          onPressed: () => _openForm(),
+        ),
+      if (!widget.embedded && r.toolbarActions != null)
+        ...r.toolbarActions!(context, _reloadFromStart),
+      if (!widget.embedded)
+        OutlinedButton.icon(
+          icon: _exporting
+              ? const SizedBox(
+                  width: 16,
+                  height: 16,
+                  child: CircularProgressIndicator(strokeWidth: 2),
+                )
+              : const Icon(Icons.download),
+          label: Text(tr('Export Excel')),
+          onPressed: _exporting ? null : _export,
+        ),
+    ];
+    final toolbar = Wrap(
+      spacing: 12,
+      runSpacing: 12,
+      alignment: WrapAlignment.spaceBetween,
+      crossAxisAlignment: WrapCrossAlignment.center,
+      children: [
+        Wrap(
+          spacing: 10,
+          runSpacing: 10,
+          crossAxisAlignment: WrapCrossAlignment.center,
+          children: filters,
+        ),
+        Wrap(
+          spacing: 10,
+          runSpacing: 10,
+          crossAxisAlignment: WrapCrossAlignment.center,
+          children: actions,
+        ),
       ],
     );
 
@@ -349,38 +386,86 @@ class _ResourcePageState extends State<ResourcePage> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Padding(padding: const EdgeInsets.all(16), child: toolbar),
-        if (_loading && _data.rows.isNotEmpty)
-          const LinearProgressIndicator(minHeight: 2)
-        else
-          const Divider(height: 2),
-        Expanded(child: _content(embedded: false)),
-        const Divider(height: 1),
         Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
-          child: _pager(),
+          padding: const EdgeInsets.fromLTRB(20, 20, 20, 14),
+          child: toolbar,
+        ),
+        Expanded(
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(20, 0, 20, 20),
+            child: Container(
+              clipBehavior: Clip.antiAlias,
+              decoration: BoxDecoration(
+                color: Colors.white,
+                borderRadius: BorderRadius.circular(16),
+                border: Border.all(color: AppColors.border),
+                boxShadow: [
+                  BoxShadow(
+                    color: AppColors.primaryDark.withValues(alpha: 0.04),
+                    blurRadius: 16,
+                    offset: const Offset(0, 4),
+                  ),
+                ],
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  SizedBox(
+                    height: 3,
+                    child: _loading && _data.rows.isNotEmpty
+                        ? const LinearProgressIndicator(minHeight: 3)
+                        : null,
+                  ),
+                  Expanded(child: _content(embedded: false)),
+                  if (_data.total > 0) ...[
+                    const Divider(height: 1),
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(16, 4, 8, 4),
+                      child: _pager(),
+                    ),
+                  ],
+                ],
+              ),
+            ),
+          ),
         ),
       ],
     );
   }
 
+  /// A filter that looks like the search box (white, rounded, outlined);
+  /// tinted when it is not on its default value.
+  Widget _pill({required bool active, required Widget child}) => Container(
+    height: 42,
+    padding: const EdgeInsetsDirectional.only(start: 12, end: 6),
+    decoration: BoxDecoration(
+      color: active ? AppColors.primary.withValues(alpha: 0.08) : Colors.white,
+      borderRadius: BorderRadius.circular(12),
+      border: Border.all(color: active ? AppColors.primary : AppColors.border),
+    ),
+    child: DropdownButtonHideUnderline(child: child),
+  );
+
   Widget _filterDropdown(Field f) {
     final value = _filters[f.name];
-    return DropdownButton<String?>(
-      value: value,
-      hint: Text(tr('{field}: all', {'field': tr(f.label)})),
-      items: [
-        DropdownMenuItem<String?>(
-          value: null,
-          child: Text(tr('{field}: all', {'field': tr(f.label)})),
-        ),
-        for (final c in f.choices)
-          DropdownMenuItem<String?>(value: c, child: Text(pretty(c))),
-      ],
-      onChanged: (v) {
-        setState(() => _filters[f.name] = v);
-        _reloadFromStart();
-      },
+    return _pill(
+      active: value != null,
+      child: DropdownButton<String?>(
+        value: value,
+        hint: Text(tr('{field}: all', {'field': tr(f.label)})),
+        items: [
+          DropdownMenuItem<String?>(
+            value: null,
+            child: Text(tr('{field}: all', {'field': tr(f.label)})),
+          ),
+          for (final c in f.choices)
+            DropdownMenuItem<String?>(value: c, child: Text(pretty(c))),
+        ],
+        onChanged: (v) {
+          setState(() => _filters[f.name] = v);
+          _reloadFromStart();
+        },
+      ),
     );
   }
 
@@ -408,14 +493,57 @@ class _ResourcePageState extends State<ResourcePage> {
       );
     }
     if (_data.rows.isEmpty) {
+      final searching =
+          _search.text.isNotEmpty || _filters.values.any((v) => v != null);
       return centered(
-        Text(
-          _archive == ArchiveFilter.archived
-              ? tr('No archived {items}.', {'items': low(tr(r.title))})
-              : _search.text.isEmpty && _filters.values.every((v) => v == null)
-              ? tr('No {items} yet.', {'items': low(tr(r.title))})
-              : tr('Nothing matches your search.'),
-          style: const TextStyle(color: Colors.grey),
+        Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Container(
+              width: embedded ? 48 : 72,
+              height: embedded ? 48 : 72,
+              decoration: BoxDecoration(
+                color: AppColors.primary.withValues(alpha: 0.08),
+                shape: BoxShape.circle,
+              ),
+              child: Icon(
+                searching ? Icons.search_off : r.icon,
+                size: embedded ? 24 : 34,
+                color: AppColors.primary,
+              ),
+            ),
+            const SizedBox(height: 12),
+            Text(
+              _archive == ArchiveFilter.archived
+                  ? tr('No archived {items}.', {'items': low(tr(r.title))})
+                  : !searching
+                  ? tr('No {items} yet.', {'items': low(tr(r.title))})
+                  : tr('Nothing matches your search.'),
+              textAlign: TextAlign.center,
+              style: const TextStyle(color: AppColors.textMuted),
+            ),
+            if (searching) ...[
+              const SizedBox(height: 8),
+              TextButton.icon(
+                icon: const Icon(Icons.filter_alt_off_outlined),
+                label: Text(tr('Clear search and filters')),
+                onPressed: () {
+                  _search.clear();
+                  setState(() => _filters.clear());
+                  _reloadFromStart();
+                },
+              ),
+            ] else if (r.canCreate &&
+                _archive != ArchiveFilter.archived &&
+                !embedded) ...[
+              const SizedBox(height: 12),
+              FilledButton.icon(
+                icon: const Icon(Icons.add),
+                label: Text(tr('Add {item}', {'item': low(tr(r.singular))})),
+                onPressed: () => _openForm(),
+              ),
+            ],
+          ],
         ),
       );
     }
@@ -428,6 +556,8 @@ class _ResourcePageState extends State<ResourcePage> {
 
     final table = DataTable(
       showCheckboxColumn: false,
+      columnSpacing: 28,
+      horizontalMargin: 20,
       headingRowHeight: 44,
       dataRowMinHeight: 40,
       dataRowMaxHeight: 52,
@@ -485,9 +615,20 @@ class _ResourcePageState extends State<ResourcePage> {
       ],
     );
 
-    final horizontal = SingleChildScrollView(
-      scrollDirection: Axis.horizontal,
-      child: table,
+    final horizontal = LayoutBuilder(
+      builder: (context, box) => Scrollbar(
+        controller: _hScroll,
+        thumbVisibility: true,
+        child: SingleChildScrollView(
+          controller: _hScroll,
+          scrollDirection: Axis.horizontal,
+          padding: const EdgeInsets.only(bottom: 10),
+          child: ConstrainedBox(
+            constraints: BoxConstraints(minWidth: box.maxWidth),
+            child: table,
+          ),
+        ),
+      ),
     );
     if (embedded) return horizontal;
     return SingleChildScrollView(child: horizontal);
@@ -508,9 +649,13 @@ class _ResourcePageState extends State<ResourcePage> {
         color: v == true ? Colors.green : Colors.grey,
       );
     }
+    final text = display(f, row);
+    if (text.isEmpty) {
+      return const Text('—', style: TextStyle(color: AppColors.border));
+    }
     return ConstrainedBox(
       constraints: const BoxConstraints(maxWidth: 260),
-      child: Text(display(f, row), overflow: TextOverflow.ellipsis),
+      child: Text(text, overflow: TextOverflow.ellipsis),
     );
   }
 
@@ -579,7 +724,6 @@ class _ResourcePageState extends State<ResourcePage> {
     final to = (from + _data.rows.length - 1);
     final last = to >= total;
     return Row(
-      mainAxisAlignment: MainAxisAlignment.end,
       children: [
         Text(
           tr('{from}–{to} of {total}', {
@@ -587,8 +731,9 @@ class _ResourcePageState extends State<ResourcePage> {
             'to': to,
             'total': total,
           }),
-          style: const TextStyle(color: Colors.grey),
+          style: const TextStyle(color: AppColors.textMuted),
         ),
+        const Spacer(),
         IconButton(
           icon: const Icon(Icons.chevron_left),
           tooltip: tr('Previous'),

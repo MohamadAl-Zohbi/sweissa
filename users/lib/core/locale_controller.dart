@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../push/push_service.dart';
+
 /// Holds the current app language (ar / en) and remembers it on the device.
 class LocaleController extends ChangeNotifier {
   static const _key = 'app_language';
@@ -32,6 +34,8 @@ class LocaleController extends ChangeNotifier {
       final prefs = await SharedPreferences.getInstance();
       await prefs.setString(_key, locale.languageCode);
     } catch (_) {}
+    // push messages arrive in the new language
+    await PushService.sync(locale.languageCode);
   }
 
   Future<void> toggle() =>

@@ -2,6 +2,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../core/supabase_config.dart';
 import '../core/device_identity.dart';
+import '../push/push_service.dart';
 import 'auth_failure.dart';
 
 /// active      -> OK
@@ -18,6 +19,12 @@ class AuthService {
 
   static bool get isLoggedIn => _client.auth.currentSession != null;
 
+  /// True while a login on a NEW device waits for its WhatsApp code
+  /// (the account is linked to another device). The account checks leave
+  /// it alone meanwhile; it is cleared when the device is confirmed or
+  /// the person logs out.
+  static bool deviceMovePending = false;
+
   static User? get currentUser => _client.auth.currentUser;
 
   /// Fires whenever the user logs in or out (use it to refresh the UI).
@@ -30,6 +37,24 @@ class AuthService {
     return '$digits@${SupabaseConfig.phoneEmailDomain}';
   }
 
+  /// The login of the account with this number, typed in any form
+  /// ("03 222 222", "3222222", "+961 3 222 222" -> the same account),
+  /// see login_email in supabase/23_account_phones.sql. Falls back to the
+  /// number as typed when the database cannot answer.
+  static Future<String> loginEmail(String phone) async {
+    try {
+      final e = await _client.rpc('login_email', params: {'p_phone': phone});
+      if (e is String && e.contains('@')) return e;
+    } catch (_) {
+      // older database / offline: log in with the number exactly as typed
+    }
+    return phoneToEmail(phone);
+  }
+
+  /// Supabase limits login attempts (protection against guessing).
+  static bool _isRateLimited(AuthException e) =>
+      e.statusCode == '429' || e.message.toLowerCase().contains('rate limit');
+
   /// Logs in with phone + password and checks the profile is active.
   /// Returns true if the user must change the password set by the admin.
   /// Throws [AuthFailure] if something is wrong.
@@ -40,7 +65,7 @@ class AuthService {
     final AuthResponse res;
     try {
       res = await _client.auth.signInWithPassword(
-        email: phoneToEmail(phone),
+        email: await loginEmail(phone),
         password: password,
       );
     } on AuthException catch (e) {
@@ -51,6 +76,9 @@ class AuthService {
       if (msg.contains('banned')) {
         // Frozen from the admin app.
         throw const AuthFailure(AuthFailureCode.accountDisabled);
+      }
+      if (_isRateLimited(e)) {
+        throw const AuthFailure(AuthFailureCode.tooManyAttempts);
       }
       throw AuthFailure(AuthFailureCode.other, e.message);
     }
@@ -79,6 +107,14 @@ class AuthService {
         await _client.auth.signOut();
         throw AuthFailure(AuthFailureCode.other, '$e');
       }
+    }
+
+    // Linked to another device: the login is KEPT for a moment, so the
+    // person can confirm this device with a WhatsApp code (NewDevicePage,
+    // 36_device_move.sql). The page logs out again if he does not.
+    if (problem == AuthFailureCode.otherDevice) {
+      deviceMovePending = true;
+      throw const AuthFailure(AuthFailureCode.otherDevice);
     }
 
     if (problem != null) {
@@ -137,10 +173,28 @@ class AuthService {
     }
   }
 
-  /// Saves the new password, then clears the "must change" flag
+  /// Checks the current password first (by logging in with it), so a
+  /// phone left open cannot be used to take over the account. Then saves
+  /// the new password and clears the "must change" flag
   /// (SQL function public.mark_password_changed).
   /// Throws [AuthFailure] if something is wrong.
-  static Future<void> changePassword(String newPassword) async {
+  static Future<void> changePassword({
+    required String currentPassword,
+    required String newPassword,
+  }) async {
+    final email = currentUser?.email;
+    if (email == null) throw const AuthFailure(AuthFailureCode.noProfile);
+    try {
+      await _client.auth.signInWithPassword(
+        email: email,
+        password: currentPassword,
+      );
+    } on AuthException catch (e) {
+      if (_isRateLimited(e)) {
+        throw const AuthFailure(AuthFailureCode.tooManyAttempts);
+      }
+      throw const AuthFailure(AuthFailureCode.wrongCurrentPassword);
+    }
     try {
       await _client.auth.updateUser(UserAttributes(password: newPassword));
     } on AuthException catch (e) {
@@ -152,10 +206,17 @@ class AuthService {
     await _client.rpc('mark_password_changed');
   }
 
-  static Future<void> signOut() => _client.auth.signOut();
+  static Future<void> signOut() async {
+    // this device stops getting the account's push notifications
+    await PushService.disable();
+    deviceMovePending = false;
+    await _client.auth.signOut();
+  }
 
   /// Clears the session on this device only (no server call), so it
   /// works even when the server already revoked the session.
-  static Future<void> signOutLocal() =>
-      _client.auth.signOut(scope: SignOutScope.local);
+  static Future<void> signOutLocal() {
+    deviceMovePending = false;
+    return _client.auth.signOut(scope: SignOutScope.local);
+  }
 }

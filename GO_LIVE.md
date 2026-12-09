@@ -232,10 +232,208 @@ can be checked one by one with the step 2 query.
 
 ## Later (not part of this go-live)
 
-- **Users app:** guest complaints (`13_citizen_submissions.sql`), the
-  WhatsApp sign-up and the *Forgot password* screens.
-- **WhatsApp codes:** a Twilio account with a WhatsApp Business sender.
-  Then turn *Allow new users to sign up* back on.
+- **Users app:** see [Going live: users app](#going-live-users-app) below.
 - **One login form for every account:** when the updated users app is
   released, every login can use one standard form (`961…@app.local`).
   The number lookup used by the login today is then no longer needed.
+
+---
+---
+
+# Going live: users app
+
+This adds the citizens' app to the live project: 15 database files, two
+Edge Functions, their secrets, the users web app on `sweissa.com` and a new
+version of the admin app. The admin part above is already live
+(2026-12-02).
+
+Rehearsed on a local copy that matches the live structure exactly (same
+tables, columns, functions, access rules, triggers, indexes and buckets as
+`orqvkzdkjngdinhcuhwc` on 2026-12-09), with live-like data: every file
+succeeded, every file run a second time changed nothing, the existing
+logins still worked, and the browser tests of both apps passed.
+
+Plan about **1½ hours**. Nobody should use the admin app during steps 3–5.
+
+**You need:** owner access to the Supabase project, a computer with
+Flutter, access to the Netlify sites, and the phone that is connected to
+WaAPI.
+
+## Before the day
+
+| What | Where | Check |
+|------|-------|-------|
+| WhatsApp sender | waapi.app: scan the QR code with the municipality's WhatsApp phone | The instance shows **connected**. The phone stays on and online: when it is off, no codes are sent. |
+| WaAPI secrets | Supabase → Edge Functions → **Secrets** | `WAAPI_INSTANCE_ID` and `WAAPI_TOKEN` exist |
+| Push notifications (optional, free) | console.firebase.google.com: a project with a **Web app** and **Cloud Messaging** | You have the web app values (API key, app ID, sender ID, project ID), the **Web Push certificate** key (VAPID) and a **service account** JSON file |
+| Website | Netlify | A site for `sweissa.com` you can upload to |
+
+Without push, notifications still appear inside the app; they just do not
+pop up on the phone. Push can be added later with steps 4–5 and 6.
+
+---
+
+## Step 1: Backup
+
+Make a fresh encrypted backup of live, as described in
+[BACKUP.md → Manual backup](BACKUP.md). Keep it off GitHub.
+
+## Step 2: See what live already has
+
+Run in the SQL Editor (changes nothing):
+
+```sql
+select m.step, case when m.ok then 'already applied' else 'NOT applied yet' end as status
+from (values
+  ('22 account requests (admin go-live)', to_regclass('public.account_requests') is not null),
+  ('23 account phones (admin go-live)',   to_regprocedure('public.login_email(text)') is not null),
+  ('25 my household',        to_regprocedure('public.my_household()') is not null),
+  ('13 citizen submissions', to_regprocedure('public.complaints_submission_guard()') is not null),
+  ('26 notifications',       to_regclass('public.notifications') is not null),
+  ('28 poll voting',         to_regprocedure('public.cast_poll_vote(uuid,uuid[])') is not null),
+  ('29 appointments',        to_regprocedure('public.request_appointment(text,text,date,time)') is not null),
+  ('30 payment proofs',      to_regclass('public.payment_proofs') is not null),
+  ('31 bill reminders',      to_regclass('public.bill_reminders') is not null),
+  ('32 announcements',       to_regclass('public.announcements') is not null),
+  ('33 push',                to_regclass('public.push_devices') is not null),
+  ('34 service requests',    to_regprocedure('public.my_service_requests()') is not null),
+  ('35 WhatsApp sign-up',    to_regprocedure('public.phone_code_issue(text,text,text)') is not null),
+  ('36 device move',         to_regprocedure('public.device_move(uuid,text,text)') is not null)
+) as m(step, ok);
+```
+
+The first two lines must say *already applied*; the others *NOT applied
+yet* (on 2026-12-09 that was the case).
+
+## Step 3: Run the database files, in this order
+
+Same rules as for the admin go-live: paste the **whole** file in the SQL
+Editor, **Run**, wait for *Success*. Each file is one transaction (all or
+nothing) and can be run again safely.
+
+| # | File | What it does |
+|---|------|--------------|
+| 1 | `25_my_household.sql` | Every citizen belongs to a household and sees it in the app |
+| 2 | `13_citizen_submissions.sql` | Citizens and guests send reports; requests from the app |
+| 3 | `26_notifications.sql` | In-app notifications (new bill, payment, status changes) |
+| 4 | `27_contact_info.sql` | Municipality contact details shown in the app |
+| 5 | `28_poll_voting.sql` | Citizens vote in polls |
+| 6 | `29_citizen_appointments.sql` | Citizens ask for an appointment; the admin decides |
+| 7 | `30_payment_proofs.sql` | "I paid": a photo of an OMT / Whish / bank receipt, checked by the admin |
+| 8 | `31_bill_reminders.sql` | Daily reminders for unpaid bills and fees. Switches on **pg_cron** (runs every day at 06:00 UTC) |
+| 9 | `32_announcements.sql` | Short announcements sent to all citizens or one neighborhood |
+| 10 | `33_push.sql` | Push notifications. Switches on **pg_net**. Push stays off until step 5 |
+| 11 | `34_service_requests.sql` | Citizens request papers (certificates) |
+| 12 | `35_whatsapp_signup.sql` | Sign-up and forgot password with a WhatsApp code |
+| 13 | `36_device_move.sql` | Move an account to a new phone with a WhatsApp code |
+| 14 | `20_rls_speed.sql` | Again: faster access rules, now also for the new tables |
+| 15 | `24_hardening.sql` | Again: security fixes for the new functions. **Always last.** |
+
+If file 8 or 10 says it may not create the extension, switch on **pg_cron**
+or **pg_net** in Dashboard → **Database → Extensions**, then run the file
+again.
+
+Then open Dashboard → **Advisors → Security advisor**: there should be no
+new *error*.
+
+## Step 4: Edge Functions and secrets
+
+`admin-users` does not change. Deploy the two new functions **with the JWT
+check off** (they check the caller themselves; the sign-up is used before
+the person has an account):
+
+```bash
+supabase login
+supabase functions deploy signup    --project-ref orqvkzdkjngdinhcuhwc --no-verify-jwt
+supabase functions deploy send-push --project-ref orqvkzdkjngdinhcuhwc --no-verify-jwt
+```
+
+(In the Dashboard: **Edge Functions → Deploy a new function**, paste
+`supabase/functions/<name>/index.ts`, and turn **Verify JWT** off in its
+settings.)
+
+Secrets (Edge Functions → **Secrets**):
+
+| Secret | Value |
+|--------|-------|
+| `WAAPI_INSTANCE_ID`, `WAAPI_TOKEN` | already set |
+| `APP_URL` | `https://sweissa.com` (opened when a notification is tapped) |
+| `PUSH_WEBHOOK_SECRET` | push only: a long random password (40+ characters), also used in step 5 |
+| `FIREBASE_SERVICE_ACCOUNT` | push only: the **whole** content of the Firebase service account JSON file |
+
+## Step 5: Switch push on (push only)
+
+In the SQL Editor, with the same secret as `PUSH_WEBHOOK_SECRET`:
+
+```sql
+select public.set_push_config(
+  'https://orqvkzdkjngdinhcuhwc.supabase.co/functions/v1/send-push',
+  '<the PUSH_WEBHOOK_SECRET value>');
+```
+
+The secret is stored in the Supabase Vault, not in a table.
+`select public.set_push_config(null, null);` switches push off again.
+
+## Step 6: Publish the users app on sweissa.com
+
+For push, first fill in `users/web/firebase-config.js` with the Firebase
+web app values (they are public by design). Then:
+
+```bash
+cd users
+flutter pub get
+flutter build web --release \
+  --dart-define=FIREBASE_API_KEY=<apiKey> \
+  --dart-define=FIREBASE_APP_ID=<appId> \
+  --dart-define=FIREBASE_SENDER_ID=<messagingSenderId> \
+  --dart-define=FIREBASE_PROJECT_ID=<projectId> \
+  --dart-define=FIREBASE_VAPID_KEY=<Web Push certificate key>
+```
+
+Without push, leave out the five `--dart-define` lines. The app talks to
+the live project by default. Upload `users/build/web/` to the `sweissa.com`
+site.
+
+## Step 7: Publish the new admin app
+
+Same as [step 6 of the admin go-live](#step-6-publish-the-admin-web-app):
+build `admin` and upload `admin/build/web/` to `admin.sweissa.com`. The new
+version has the pages for the citizens' requests, payment proofs,
+announcements and papers.
+
+## Step 8: Login settings
+
+Keep **Allow new users to sign up: Off**. The WhatsApp sign-up creates
+accounts through the `signup` function, which is allowed; nobody can create
+an account any other way.
+
+## Step 9: Smoke test (about 15 minutes)
+
+On a phone, at `https://sweissa.com`:
+
+1. **Sign up** with a real number that has no account: the WhatsApp code
+   arrives, the account is created, the account request is sent.
+2. **Admin:** *Account requests* shows the request. Link it to a citizen
+   (or create one) and approve it.
+3. **Log in** on the phone. Home, *My money* and the household load.
+4. **Report** a problem with a photo; it appears in the admin under
+   *Complaints*.
+5. **Forgot password** with the WhatsApp code, then log in with the new
+   password.
+6. **Push** (if on): the admin creates a small bill for that citizen; the
+   phone shows a notification. Cancel the bill afterwards.
+7. **Arabic:** switch to العربية on both apps.
+8. **Existing accounts:** log in once with an account that existed before
+   today.
+
+## If you must go back
+
+- A file that stopped changed nothing.
+- To hide the users app quickly, take the `sweissa.com` site offline; the
+  admin keeps working.
+- To undo the database, restore the backup from step 1 (see BACKUP.md).
+
+## After the go-live
+
+Start the nightly backups: merge the `backup-system` branch and add its
+GitHub secrets ([BACKUP.md](BACKUP.md), one-time setup).

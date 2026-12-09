@@ -3,3 +3,8 @@ plan/
 
 # Office lock files
 ~$*
+
+# Backups contain citizens' personal data - never commit them
+backups/
+*.tar.gz.enc
+*.tar.gz.enc.sha256

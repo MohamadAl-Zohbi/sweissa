@@ -7,6 +7,7 @@ import 'attention_service.dart';
 import 'attention_widgets.dart';
 import 'dashboard_service.dart';
 import '../core/i18n.dart';
+import '../core/app_theme.dart';
 
 /// First page: key numbers of every area + what needs attention today.
 /// Tapping a number opens that section; tapping a row opens the record.
@@ -98,7 +99,7 @@ class _OverviewPageState extends State<OverviewPage> {
         return RefreshIndicator(
           onRefresh: () async => _reload(),
           child: ListView(
-            padding: const EdgeInsets.all(16),
+            padding: const EdgeInsets.all(24),
             children: [
               _attentionPart(charts: false),
               _section('Citizens & requests', [
@@ -277,8 +278,26 @@ class _OverviewPageState extends State<OverviewPage> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(tr(title), style: Theme.of(context).textTheme.titleMedium),
-          const SizedBox(height: 8),
+          Row(
+            children: [
+              Container(
+                width: 4,
+                height: 20,
+                decoration: BoxDecoration(
+                  color: AppColors.accent,
+                  borderRadius: BorderRadius.circular(2),
+                ),
+              ),
+              const SizedBox(width: 10),
+              Text(
+                tr(title),
+                style: Theme.of(
+                  context,
+                ).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold),
+              ),
+            ],
+          ),
+          const SizedBox(height: 12),
           Wrap(
             spacing: 12,
             runSpacing: 12,
@@ -309,7 +328,7 @@ class _OverviewPageState extends State<OverviewPage> {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               ListTile(
-                leading: Icon(icon),
+                leading: Icon(icon, color: AppColors.primary),
                 title: Text(
                   tr(title),
                   style: const TextStyle(fontWeight: FontWeight.w600),
@@ -324,7 +343,7 @@ class _OverviewPageState extends State<OverviewPage> {
                   padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
                   child: Text(
                     tr('Nothing here 🎉'),
-                    style: TextStyle(color: Colors.grey),
+                    style: TextStyle(color: AppColors.textMuted),
                   ),
                 ),
               for (final r in rows)
@@ -362,58 +381,111 @@ class _Stat {
   });
 }
 
-class _StatCard extends StatelessWidget {
+class _StatCard extends StatefulWidget {
   final _Stat s;
   final VoidCallback onTap;
   const _StatCard(this.s, this.onTap);
 
   @override
+  State<_StatCard> createState() => _StatCardState();
+}
+
+class _StatCardState extends State<_StatCard> {
+  bool _hover = false;
+
+  @override
   Widget build(BuildContext context) {
+    final s = widget.s;
     final shown = s.text ?? (s.value?.toString() ?? '—');
     final hot = s.alert && (s.value ?? 0) > 0;
-    return SizedBox(
-      width: 230,
-      child: Card(
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(12),
-          side: hot ? BorderSide(color: s.color, width: 1.5) : BorderSide.none,
+    return MouseRegion(
+      onEnter: (_) => setState(() => _hover = true),
+      onExit: (_) => setState(() => _hover = false),
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 160),
+        width: 236,
+        transform: Matrix4.translationValues(0, _hover ? -2 : 0, 0),
+        decoration: BoxDecoration(
+          color: AppColors.surface,
+          borderRadius: BorderRadius.circular(16),
+          border: Border.all(
+            color: hot
+                ? s.color.withValues(alpha: 0.6)
+                : _hover
+                ? s.color.withValues(alpha: 0.35)
+                : AppColors.border,
+            width: hot ? 1.5 : 1,
+          ),
+          boxShadow: [
+            BoxShadow(
+              color: s.color.withValues(alpha: _hover ? 0.16 : 0.05),
+              blurRadius: _hover ? 18 : 10,
+              offset: const Offset(0, 4),
+            ),
+          ],
         ),
-        clipBehavior: Clip.antiAlias,
-        child: InkWell(
-          onTap: onTap,
-          child: Padding(
-            padding: const EdgeInsets.all(14),
-            child: Row(
-              children: [
-                CircleAvatar(
-                  backgroundColor: s.color.withValues(alpha: 0.15),
-                  child: Icon(s.icon, color: s.color),
-                ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        shown,
-                        style: TextStyle(
-                          fontSize: s.text != null && shown.contains('\n')
-                              ? 16
-                              : 22,
-                          fontWeight: FontWeight.bold,
-                        ),
+        child: Material(
+          type: MaterialType.transparency,
+          child: InkWell(
+            borderRadius: BorderRadius.circular(16),
+            onTap: widget.onTap,
+            child: Padding(
+              padding: const EdgeInsets.all(16),
+              child: Row(
+                children: [
+                  Container(
+                    width: 46,
+                    height: 46,
+                    decoration: BoxDecoration(
+                      gradient: LinearGradient(
+                        begin: AlignmentDirectional.topStart,
+                        end: AlignmentDirectional.bottomEnd,
+                        colors: [
+                          s.color,
+                          Color.lerp(s.color, Colors.black, 0.25)!,
+                        ],
                       ),
-                      Text(
-                        tr(s.label),
-                        style: const TextStyle(
-                          color: Colors.grey,
-                          fontSize: 13,
-                        ),
-                      ),
-                    ],
+                      borderRadius: BorderRadius.circular(13),
+                    ),
+                    child: Icon(s.icon, color: Colors.white, size: 23),
                   ),
-                ),
-              ],
+                  const SizedBox(width: 14),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          shown,
+                          style: TextStyle(
+                            fontSize: s.text != null && shown.contains('\n')
+                                ? 16
+                                : 26,
+                            fontWeight: FontWeight.bold,
+                            height: 1.15,
+                          ),
+                        ),
+                        const SizedBox(height: 2),
+                        Text(
+                          tr(s.label),
+                          style: const TextStyle(
+                            color: AppColors.textMuted,
+                            fontSize: 13,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  if (hot)
+                    Container(
+                      width: 9,
+                      height: 9,
+                      decoration: BoxDecoration(
+                        color: s.color,
+                        shape: BoxShape.circle,
+                      ),
+                    ),
+                ],
+              ),
             ),
           ),
         ),

@@ -11,6 +11,7 @@ import 'finance_pdf.dart';
 import '../core/i18n.dart';
 import '../core/one_at_a_time.dart';
 import '../core/error_text.dart';
+import '../core/app_theme.dart';
 
 /// "Money" box on a citizen's page: what the citizen owes (per currency),
 /// the open bills with "Receive payment", yearly fees not billed yet, the
@@ -79,17 +80,31 @@ class _CitizenMoneyCardState extends State<CitizenMoneyCard> {
     final a = _a;
     return Card(
       child: Padding(
-        padding: const EdgeInsets.all(16),
+        padding: const EdgeInsets.fromLTRB(20, 16, 20, 20),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Row(
               children: [
-                const Icon(Icons.account_balance_wallet_outlined),
-                const SizedBox(width: 8),
+                Container(
+                  width: 32,
+                  height: 32,
+                  decoration: BoxDecoration(
+                    color: AppColors.primary.withValues(alpha: 0.08),
+                    borderRadius: BorderRadius.circular(9),
+                  ),
+                  child: const Icon(
+                    Icons.account_balance_wallet_outlined,
+                    size: 18,
+                    color: AppColors.primary,
+                  ),
+                ),
+                const SizedBox(width: 10),
                 Text(
                   tr('Money'),
-                  style: Theme.of(context).textTheme.titleMedium,
+                  style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                    fontWeight: FontWeight.w700,
+                  ),
                 ),
                 const Spacer(),
                 PdfButtons(

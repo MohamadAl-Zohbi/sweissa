@@ -56,8 +56,7 @@ class DashboardService {
     try {
       final rows = await _c.rpc('overview_owed') as List;
       return {
-        for (final r in rows)
-          '${r['currency'] ?? ''}': toNum(r['amount']) ?? 0,
+        for (final r in rows) '${r['currency'] ?? ''}': toNum(r['amount']) ?? 0,
       };
     } catch (_) {
       return const {};

@@ -9,6 +9,8 @@ import 'core/i18n.dart';
 import 'core/supabase_config.dart';
 import 'dashboard/dashboard_page.dart';
 import 'registry.dart';
+import 'core/app_theme.dart';
+import 'core/branding.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -19,6 +21,7 @@ Future<void> main() async {
   );
   await AuthService.verifySavedSession();
   await AppLanguage.load();
+  Branding.load(); // municipality logo, shown when it arrives
   runApp(const AdminApp());
 }
 
@@ -37,7 +40,6 @@ class AdminApp extends StatelessWidget {
   }
 
   Widget _app(Locale locale) {
-    final base = ThemeData(colorSchemeSeed: Colors.blue, useMaterial3: true);
     return MaterialApp(
       key: ValueKey(locale.languageCode),
       title: 'Sweissa Admin',
@@ -45,12 +47,7 @@ class AdminApp extends StatelessWidget {
       locale: locale,
       supportedLocales: const [Locale('en'), Locale('ar')],
       localizationsDelegates: GlobalMaterialLocalizations.delegates,
-      theme: base.copyWith(
-        textTheme: base.textTheme.apply(fontFamilyFallback: ['NotoSansArabic']),
-        primaryTextTheme: base.primaryTextTheme.apply(
-          fontFamilyFallback: ['NotoSansArabic'],
-        ),
-      ),
+      theme: AppTheme.light(locale),
       // On the web Flutter opens the URL in the address bar (/, /login, ...)
       // instead of initialRoute. So EVERY route decides by login state:
       // logged in -> dashboard, otherwise -> login.

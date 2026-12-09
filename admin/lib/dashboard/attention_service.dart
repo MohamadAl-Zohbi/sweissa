@@ -199,6 +199,13 @@ class AttentionService {
       ),
       // 16 account requests waiting for the admin
       count('account_requests', (q) => q.eq('status', 'pending')),
+      // 17 payment proofs (OMT / Whish receipts) waiting for the admin
+      count('payment_proofs', (q) => q.eq('status', 'pending')),
+      // 18 papers requested in the app, not started yet
+      count(
+        'citizen_transactions',
+        (q) => q.eq('status', 'pending').eq('requested_in_app', true),
+      ),
     ]);
 
     int n(int i) => (r[i] as int?) ?? 0;
@@ -373,6 +380,34 @@ class AttentionService {
           ),
           'Check who they are, then link them to their citizen record',
           'account_requests',
+        ),
+      );
+    }
+    if (n(17) > 0) {
+      alerts.add(
+        DashAlert(
+          AlertLevel.warning,
+          ar(
+            '{n} payment proof(s) waiting for review',
+            {'n': n(17)},
+            '${_plural(n(17), 'payment proof')} waiting for review',
+          ),
+          'Compare each receipt photo with the money that arrived',
+          'payment_proofs',
+        ),
+      );
+    }
+    if (n(18) > 0) {
+      alerts.add(
+        DashAlert(
+          AlertLevel.warning,
+          ar(
+            '{n} paper request(s) from the app waiting',
+            {'n': n(18)},
+            '${_plural(n(18), 'paper request')} from the app waiting',
+          ),
+          'Start them (Processing) or reject them with a reason',
+          'citizen_transactions',
         ),
       );
     }

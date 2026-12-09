@@ -13,6 +13,7 @@ import 'citizens/households_resource.dart';
 import 'finance/annual_fees_resource.dart';
 import 'finance/invoice_items_resource.dart';
 import 'finance/invoices_resource.dart';
+import 'finance/payment_proofs_resource.dart';
 import 'finance/payments_resource.dart';
 import 'polls/poll_options_resource.dart';
 import 'polls/poll_votes_resource.dart';
@@ -20,6 +21,7 @@ import 'polls/polls_resource.dart';
 import 'properties/assets_resource.dart';
 import 'properties/properties_resource.dart';
 import 'properties/rental_contracts_resource.dart';
+import 'public/announcements_resource.dart';
 import 'public/news_resource.dart';
 import 'public/services_resource.dart';
 import 'requests/appointments_resource.dart';
@@ -53,10 +55,12 @@ final allResources = <Resource>[
   suggestions,
   documents,
   news,
+  announcements,
   services,
   invoices,
   invoiceItems,
   payments,
+  paymentProofs,
   annualFees,
   properties,
   rentalContracts,
@@ -91,8 +95,14 @@ const navGroups = [
     'citizen_suggestions',
     'documents',
   ]),
-  NavGroup('Public', ['news', 'services', 'polls']),
-  NavGroup('Finance', ['cash_flow', 'invoices', 'payments', 'annual_fees']),
+  NavGroup('Public', ['news', 'announcements', 'services', 'polls']),
+  NavGroup('Finance', [
+    'cash_flow',
+    'invoices',
+    'payments',
+    'payment_proofs',
+    'annual_fees',
+  ]),
   NavGroup('Properties & assets', ['properties', 'rental_contracts', 'assets']),
   NavGroup('Suppliers & projects', [
     'suppliers',

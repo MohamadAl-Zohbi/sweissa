@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import '../core/app_theme.dart';
+
 /// Cover image with a placeholder when the URL is missing or fails to load.
 class NewsImage extends StatelessWidget {
   final String? url;
@@ -8,13 +10,14 @@ class NewsImage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    // Brand gradient, so news without a photo still looks finished.
     final placeholder = Container(
-      color: Theme.of(context).colorScheme.surfaceContainerHighest,
+      decoration: const BoxDecoration(gradient: AppColors.heroGradient),
       alignment: Alignment.center,
       child: Icon(
-        Icons.newspaper,
+        Icons.newspaper_rounded,
         size: 64,
-        color: Theme.of(context).colorScheme.onSurfaceVariant,
+        color: Colors.white.withValues(alpha: 0.35),
       ),
     );
 

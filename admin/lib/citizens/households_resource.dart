@@ -33,5 +33,8 @@ final households = Resource(
     ),
     F.long('notes', 'Notes'),
   ],
-  children: const [ChildSpec('annual_fees', 'household_id')],
+  children: const [
+    ChildSpec('citizens', 'household_id', title: 'Members'),
+    ChildSpec('annual_fees', 'household_id'),
+  ],
 );

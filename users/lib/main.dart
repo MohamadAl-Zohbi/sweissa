@@ -3,10 +3,13 @@ import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import 'auth/account_watcher.dart';
+import 'core/app_theme.dart';
 import 'core/locale_controller.dart';
 import 'core/supabase_config.dart';
 import 'home/home_page.dart';
 import 'l10n/app_localizations.dart';
+import 'push/push_service.dart';
+import 'core/branding.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -16,6 +19,10 @@ Future<void> main() async {
   );
   final localeController = LocaleController();
   await localeController.load();
+  await PushService.init();
+  Branding.load(); // municipality logo, shown when it arrives
+  // keeps this device's push token / language up to date
+  PushService.sync(localeController.locale.languageCode);
   runApp(MyApp(localeController: localeController));
   // Logs the user out if the admin freezes the account.
   AccountWatcher.instance.start(navigatorKey);
@@ -49,15 +56,7 @@ class MyApp extends StatelessWidget {
             GlobalWidgetsLocalizations.delegate,
             GlobalCupertinoLocalizations.delegate,
           ],
-          theme: ThemeData(
-            colorScheme: ColorScheme.fromSeed(seedColor: Colors.blue),
-            scaffoldBackgroundColor: const Color(0xFFF5F7FA),
-            cardTheme: CardThemeData(
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(16),
-              ),
-            ),
-          ),
+          theme: AppTheme.light(localeController.locale),
           // App opens as guest; login is asked only when a feature needs it
           // (see lib/auth/auth_guard.dart).
           home: const HomePage(),

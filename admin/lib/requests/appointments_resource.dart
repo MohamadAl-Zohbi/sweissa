@@ -28,6 +28,20 @@ final appointments = Resource(
       'cancelled',
     ], computed: true),
     F.text('status_note', 'Note for the citizen', computed: true),
+    // set by the users app (29_citizen_appointments.sql)
+    const Field(
+      'requested_in_app',
+      'Requested in the app',
+      FieldType.boolean,
+      inList: true,
+      computed: true,
+    ),
+    const Field(
+      'cancelled_by_citizen',
+      'Cancelled by the citizen',
+      FieldType.boolean,
+      computed: true,
+    ),
     F.ref('assigned_employee', 'With', staffRef, list: true),
     F.long('notes', 'Notes'),
   ],
