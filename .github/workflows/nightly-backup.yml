@@ -1,0 +1,84 @@
+# Nightly encrypted backup of the live system -> Cloudflare R2.
+# See backup/backup.py (what is saved) and backup/upload_r2.sh (where, how long).
+#
+# Runs every night at 00:30 UTC (02:30 Lebanon in winter, 03:30 in summer)
+# and can be started by hand: Actions -> Nightly backup -> Run workflow.
+#
+# Secrets (Settings -> Secrets and variables -> Actions), entered by hand:
+#   BACKUP_DB_URL         Supabase "Session pooler" connection string
+#   BACKUP_API_URL        https://<project-ref>.supabase.co
+#   BACKUP_SERVICE_KEY    Supabase secret (service role) key
+#   BACKUP_PASSWORD       encryption password (keep a copy OFF this computer)
+#   R2_ACCOUNT_ID  R2_ACCESS_KEY_ID  R2_SECRET_ACCESS_KEY  R2_BUCKET
+#
+# The repository is public: this workflow only runs on schedule or by hand,
+# never for pull requests, so nobody outside can reach the secrets. The log
+# shows only counts and file names - never personal data.
+name: Nightly backup
+
+on:
+  schedule:
+    - cron: "30 0 * * *"
+  workflow_dispatch:
+    inputs:
+      monthly:
+        description: "Also keep this one as a monthly copy"
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: nightly-backup
+  cancel-in-progress: false
+
+jobs:
+  backup:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    env:
+      BACKUP_DB_URL: ${{ secrets.BACKUP_DB_URL }}
+      BACKUP_API_URL: ${{ secrets.BACKUP_API_URL }}
+      BACKUP_SERVICE_KEY: ${{ secrets.BACKUP_SERVICE_KEY }}
+      BACKUP_PASSWORD: ${{ secrets.BACKUP_PASSWORD }}
+      BACKUP_OUT: /tmp/sweissa-backups
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: supabase/setup-cli@v1
+        with:
+          version: 3.4.0
+
+      - name: Check the secrets are set
+        run: |
+          missing=0
+          for v in BACKUP_DB_URL BACKUP_API_URL BACKUP_SERVICE_KEY BACKUP_PASSWORD \
+                   R2_ACCOUNT_ID R2_ACCESS_KEY_ID R2_SECRET_ACCESS_KEY R2_BUCKET; do
+            if [ -z "${!v}" ]; then echo "::error::secret $v is not set"; missing=1; fi
+          done
+          exit $missing
+        env:
+          R2_ACCOUNT_ID: ${{ secrets.R2_ACCOUNT_ID }}
+          R2_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+          R2_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+          R2_BUCKET: ${{ secrets.R2_BUCKET }}
+
+      - name: Make the backup
+        run: python3 backup/backup.py
+
+      - name: Check the backup opens and is complete
+        run: python3 backup/restore.py "$(ls "$BACKUP_OUT"/*.tar.gz.enc)" --check-only
+
+      - name: Upload to Cloudflare R2 and remove old copies
+        run: bash backup/upload_r2.sh "$(ls "$BACKUP_OUT"/*.tar.gz.enc)"
+        env:
+          R2_ACCOUNT_ID: ${{ secrets.R2_ACCOUNT_ID }}
+          R2_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+          R2_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+          R2_BUCKET: ${{ secrets.R2_BUCKET }}
+          FORCE_MONTHLY: ${{ inputs.monthly && '1' || '' }}
+
+      - name: Delete the local copy
+        if: always()
+        run: rm -rf "$BACKUP_OUT"
