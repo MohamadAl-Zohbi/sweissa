@@ -265,7 +265,7 @@ WaAPI.
 |------|-------|-------|
 | WhatsApp sender | waapi.app: scan the QR code with the municipality's WhatsApp phone | The instance shows **connected**. The phone stays on and online: when it is off, no codes are sent. |
 | WaAPI secrets | Supabase → Edge Functions → **Secrets** | `WAAPI_INSTANCE_ID` and `WAAPI_TOKEN` exist |
-| Push notifications (optional, free) | console.firebase.google.com: a project with a **Web app** and **Cloud Messaging** | You have the web app values (API key, app ID, sender ID, project ID), the **Web Push certificate** key (VAPID) and a **service account** JSON file |
+| Push notifications (optional, free) | console.firebase.google.com: a project with a **Web app** and **Cloud Messaging** | Done 2026-12-09: project `sweissa-b2794`, public values in [step 6](#step-6-publish-the-users-app-on-sweissacom). The **service account** JSON file stays private until step 4 |
 | Website | Netlify | A site for `sweissa.com` you can upload to |
 
 Without push, notifications still appear inside the app; they just do not
@@ -376,21 +376,24 @@ The secret is stored in the Supabase Vault, not in a table.
 
 ## Step 6: Publish the users app on sweissa.com
 
-For push, first fill in `users/web/firebase-config.js` with the Firebase
-web app values (they are public by design). Then:
+The Firebase values below belong to the project `sweissa-b2794` (created
+2026-12-09). They are public by design, and `users/web/firebase-config.js`
+already holds the same four web app values.
 
 ```bash
 cd users
 flutter pub get
 flutter build web --release \
-  --dart-define=FIREBASE_API_KEY=<apiKey> \
-  --dart-define=FIREBASE_APP_ID=<appId> \
-  --dart-define=FIREBASE_SENDER_ID=<messagingSenderId> \
-  --dart-define=FIREBASE_PROJECT_ID=<projectId> \
-  --dart-define=FIREBASE_VAPID_KEY=<Web Push certificate key>
+  --dart-define=FIREBASE_API_KEY=AIzaSyDYdjdOmczhjtkwYdEy5ucEPYDhRbS3AqE \
+  --dart-define=FIREBASE_APP_ID=1:184095529016:web:34f6ab07a5b1a90fecaecd \
+  --dart-define=FIREBASE_SENDER_ID=184095529016 \
+  --dart-define=FIREBASE_PROJECT_ID=sweissa-b2794 \
+  --dart-define=FIREBASE_VAPID_KEY=BIfQWdPYw93-V5qzIq0ZL9rMbbY1ho4Flj7gU2vch11D_5w0Rk2RRQ9800rPF0smvUQoHou4qGuWgEY-WOnqZNI
 ```
 
-Without push, leave out the five `--dart-define` lines. The app talks to
+Checked on 2026-12-09 against a local copy: with these values Google gives
+the browser a push token. Without push, leave out the five `--dart-define`
+lines and empty the values in `users/web/firebase-config.js`. The app talks to
 the live project by default. Upload `users/build/web/` to the `sweissa.com`
 site.
 
