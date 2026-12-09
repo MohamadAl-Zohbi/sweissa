@@ -1,9 +1,22 @@
+import '../core/phone_format.dart';
 import '../core/supabase_config.dart';
 
 export '../core/validators.dart' show isValidEmail;
 
 /// Roles used in the app. Only 'admin' can open the admin app.
 const List<String> kUserRoles = ['admin', 'user'];
+
+/// Device moves an account made itself (WhatsApp code) in the last 30 days.
+class DeviceMoves {
+  /// The users app allows this many moves in 30 days (36_device_move.sql).
+  static const limit = 3;
+
+  final int count;
+  final DateTime last;
+  const DeviceMoves({required this.count, required this.last});
+
+  bool get atLimit => count >= limit;
+}
 
 /// One row of the "profiles" table.
 class UserProfile {
@@ -54,7 +67,7 @@ class UserProfile {
   /// Name to show; falls back to phone / email when name is empty.
   String get displayName {
     if (fullName.isNotEmpty) return fullName;
-    if (phone?.isNotEmpty == true) return phone!;
+    if (phone?.isNotEmpty == true) return formatPhone(phone);
     if (email?.isNotEmpty == true) return email!;
     return 'No name';
   }

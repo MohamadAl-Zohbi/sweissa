@@ -155,14 +155,32 @@ class F {
     String l, {
     bool req = false,
     bool search = false,
-  }) => Field(n, l, FieldType.multiline, required: req, searchable: search);
+    String? hint,
+  }) => Field(
+    n,
+    l,
+    FieldType.multiline,
+    required: req,
+    searchable: search,
+    hint: hint,
+  );
 
   static Field phone(
     String n,
     String l, {
     bool list = false,
     bool search = true,
-  }) => Field(n, l, FieldType.phone, inList: list, searchable: search);
+    bool computed = false,
+    String? hint,
+  }) => Field(
+    n,
+    l,
+    FieldType.phone,
+    inList: list,
+    searchable: search,
+    computed: computed,
+    hint: hint,
+  );
 
   static Field email(String n, String l, {bool list = false}) =>
       Field(n, l, FieldType.email, inList: list, searchable: true);
@@ -257,7 +275,15 @@ class F {
     String l, {
     bool list = false,
     bool def = false,
-  }) => Field(n, l, FieldType.boolean, inList: list, defaultValue: def);
+    bool computed = false,
+  }) => Field(
+    n,
+    l,
+    FieldType.boolean,
+    inList: list,
+    defaultValue: def,
+    computed: computed,
+  );
 
   static Field date(
     String n,

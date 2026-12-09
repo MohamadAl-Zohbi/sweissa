@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../phone_format.dart';
 import '../storage_service.dart';
 import 'field.dart';
 import '../i18n.dart';
@@ -35,6 +36,8 @@ String groupDigits(num n) {
 String pretty(String v) {
   if (v.isEmpty) return v;
   if (v == 'm2') return 'm²';
+  if (v == 'omt') return 'OMT';
+  if (v == 'whish') return 'Whish Money';
   if (v.toUpperCase() == v) return v; // USD, LBP
   final s = v.replaceAll('_', ' ');
   final en = s[0].toUpperCase() + s.substring(1);
@@ -77,6 +80,9 @@ String display(Field f, Map<String, dynamic> row) {
       return pretty('$v');
     case FieldType.file:
       return StorageService.fileName('$v');
+    case FieldType.phone:
+      // "96171009191" -> "+961 71 009 191" (display only)
+      return ltr(formatPhone(v));
     default:
       return '$v';
   }

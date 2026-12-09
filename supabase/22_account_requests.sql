@@ -66,17 +66,27 @@ as $$
     false);
 $$;
 
--- poll votes: only ready users (not accounts waiting for the admin)
-alter policy authenticated_vote on public.poll_votes
-  with check (
-    profile_id = (select auth.uid())
-    and (select public.is_ready_user())
-    and exists (select 1 from public.polls
-                 where polls.id = poll_votes.poll_id and polls.status = 'open'
-                   and (polls.end_date is null or polls.end_date > now()))
-    and exists (select 1 from public.poll_options
-                 where poll_options.id = poll_votes.option_id
-                   and poll_options.poll_id = poll_votes.poll_id));
+-- poll votes: only ready users (not accounts waiting for the admin).
+-- 28_poll_voting.sql later removes this rule (votes go through its function),
+-- so only change it while it still exists: running this file again is safe.
+do $do$
+begin
+  if exists (select 1 from pg_policies
+              where schemaname = 'public' and tablename = 'poll_votes'
+                and policyname = 'authenticated_vote') then
+    alter policy authenticated_vote on public.poll_votes
+      with check (
+        profile_id = (select auth.uid())
+        and (select public.is_ready_user())
+        and exists (select 1 from public.polls
+                     where polls.id = poll_votes.poll_id and polls.status = 'open'
+                       and (polls.end_date is null or polls.end_date > now()))
+        and exists (select 1 from public.poll_options
+                     where poll_options.id = poll_votes.option_id
+                       and poll_options.poll_id = poll_votes.poll_id));
+  end if;
+end
+$do$;
 
 -- -------------------------------------------------------------- table
 create table if not exists public.account_requests (

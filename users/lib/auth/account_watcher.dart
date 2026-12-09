@@ -50,6 +50,8 @@ class AccountWatcher with WidgetsBindingObserver {
   Future<bool> check() async {
     if (!AuthService.isLoggedIn) return true;
     if (_checking) return true;
+    // a new device waiting for its WhatsApp code (NewDevicePage)
+    if (AuthService.deviceMovePending) return true;
     _checking = true;
     try {
       final status = await AuthService.accountStatus();

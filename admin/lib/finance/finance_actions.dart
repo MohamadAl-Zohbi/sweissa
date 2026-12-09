@@ -22,7 +22,15 @@ SupabaseClient get _c => Supabase.instance.client;
 String money(Object? v, Object? currency) =>
     ltr('${groupDigits(asNum(v))} ${currency ?? 'USD'}');
 
-const paymentMethods = ['cash', 'bank_transfer', 'check', 'card', 'other'];
+const paymentMethods = [
+  'cash',
+  'omt',
+  'whish',
+  'bank_transfer',
+  'check',
+  'card',
+  'other',
+];
 
 void _toast(BuildContext context, String text) {
   ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(tr(text))));

@@ -4,6 +4,13 @@
 const arabic = <String, String>{
   // ------------------------------------------------------------ app frame
   'Sweissa Admin': 'إدارة بلدية السويسة',
+  'Municipality dashboard': 'لوحة إدارة البلدية',
+  'Sweissa Municipality': 'بلدية السويسة',
+  'Citizens, requests, finance and news, all in one place.':
+      'المواطنون والطلبات والمالية والأخبار، كلّها في مكان واحد.',
+  'Welcome back': 'أهلاً بعودتك',
+  'Log in to the dashboard to continue.':
+      'سجّل الدخول إلى لوحة الإدارة للمتابعة.',
   'Overview': 'نظرة عامة',
   'Users & accounts': 'المستخدمون والحسابات',
   'Cash flow': 'التدفق النقدي',
@@ -56,6 +63,13 @@ const arabic = <String, String>{
   'No {items} yet.': 'لا يوجد {items} بعد.',
   'No archived {items}.': 'لا يوجد {items} مؤرشفة.',
   'Nothing matches your search.': 'لا نتائج مطابقة للبحث.',
+  'Clear search and filters': 'مسح البحث والفلاتر',
+  // record page
+  'Details': 'التفاصيل',
+  'Show empty fields ({n})': 'إظهار الحقول الفارغة ({n})',
+  'Hide empty fields': 'إخفاء الحقول الفارغة',
+  'Yes': 'نعم',
+  'No': 'لا',
   'Nothing found.': 'لم يُعثر على شيء.',
   'Search {what}': 'بحث: {what}',
   'Search…': 'بحث…',
@@ -840,6 +854,17 @@ const arabic = <String, String>{
   'linked phone': 'هاتف مرتبط',
   'temp password': 'كلمة مرور مؤقتة',
   'phone linked': 'هاتف مرتبط',
+  // device moves by WhatsApp code (36_device_move.sql)
+  'moved by WhatsApp code on {date} ({n} of {max} in 30 days)':
+      'نُقل برمز واتساب في {date} ({n} من {max} خلال 30 يومًا)',
+  'device move limit reached': 'بلغ حدّ نقل الجهاز',
+  'Device history': 'سجلّ الأجهزة',
+  'Device history: {name}': 'سجلّ الأجهزة: {name}',
+  'Moves the citizen made with a WhatsApp code. At most {n} in 30 days; after that only "Reset device" here.':
+      'عمليات النقل التي قام بها المواطن برمز واتساب. {n} مرات كحدّ أقصى خلال 30 يومًا، وبعدها فقط عبر "إعادة تعيين الجهاز" هنا.',
+  'No device moves.': 'لا توجد عمليات نقل للجهاز.',
+  'no device': 'بلا جهاز',
+  'unknown device': 'جهاز غير معروف',
   'Reset password – {name}': 'إعادة تعيين كلمة المرور – {name}',
   'Enter a valid email or leave it empty':
       'أدخل بريداً إلكترونياً صالحاً أو اتركه فارغاً',
@@ -992,6 +1017,113 @@ const arabic = <String, String>{
       'يجب أن تكون كلمة المرور الجديدة مختلفة عن الحالية.',
   'Too many attempts. Wait a few minutes and try again.':
       'محاولات كثيرة. انتظر بضع دقائق ثم حاول مجدداً.',
+  // ------------------------------------------------------------ guest reports (13)
+  'Sent by an unregistered person': 'أرسلها شخص غير مسجّل',
+  'Requested in the app': 'طُلب من التطبيق',
+  'Announcements': 'الإعلانات',
+  'Announcement': 'إعلان',
+  'Send announcement': 'إرسال إعلان',
+  // ------------------------------------------------------------ paper requests (34)
+  'Citizens can request it in the app': 'يمكن للمواطنين طلبها من التطبيق',
+  'What the citizen must know / bring': 'ما يجب أن يعرفه / يحضره المواطن',
+  'Shown in the app before he requests it': 'تظهر في التطبيق قبل أن يطلبها',
+  'Requests for this paper': 'طلبات هذه الورقة',
+  'Requested for': 'مطلوبة لـ',
+  'Requested for (name)': 'مطلوبة لـ (الاسم)',
+  'Relationship': 'صلة القرابة',
+  'Files sent by the citizen ({n})': 'ملفات أرسلها المواطن ({n})',
+  '{n} paper request(s) from the app waiting':
+      '{n} طلب ورقة من التطبيق بالانتظار',
+  'Start them (Processing) or reject them with a reason':
+      'ابدأ بها (قيد المعالجة) أو ارفضها مع ذكر السبب',
+  'Text': 'النص',
+  'Sent to (neighbourhood)': 'أُرسل إلى (الحي)',
+  'Empty = everybody': 'فارغ = الجميع',
+  'Accounts that got it': 'الحسابات التي وصلها',
+  'Sent by': 'أرسله',
+  'Sent to {n} account(s)': 'أُرسل إلى {n} حساب',
+  'It arrives as a notification in the users app. It cannot be changed or taken back after sending.':
+      'يصل كإشعار في تطبيق المواطنين. لا يمكن تعديله أو سحبه بعد الإرسال.',
+  'Water cut on Monday': 'انقطاع المياه يوم الاثنين',
+  'Send to': 'إرسال إلى',
+  'Everybody with the app': 'كل من لديه التطبيق',
+  'Neighbourhood: {name}': 'الحي: {name}',
+  'Send': 'إرسال',
+  'Payment proofs': 'إثباتات الدفع',
+  'Payment proof': 'إثبات دفع',
+  'Paid by': 'طريقة التحويل',
+  'Receipt photo': 'صورة الإيصال',
+  "Citizen's note": 'ملاحظة المواطن',
+  'Sent on': 'أُرسل في',
+  'Decided by': 'قرّر',
+  'Decided on': 'تاريخ القرار',
+  'Approve the payment': 'قبول الدفعة',
+  'A payment will be recorded on the bill with a receipt number, and the citizen is notified.':
+      'ستُسجَّل دفعة على الفاتورة برقم إيصال، ويصل إشعار للمواطن.',
+  'Amount that arrived': 'المبلغ الذي وصل',
+  'Approved: the payment is recorded': 'تم القبول: سُجّلت الدفعة',
+  'The payment proof is rejected': 'تم رفض إثبات الدفع',
+  'Check the payment': 'التحقق من الدفعة',
+  'Bill {no}: total {total} · paid {paid} · left {left}':
+      'الفاتورة {no}: المجموع {total} · المدفوع {paid} · المتبقي {left}',
+  'Compare the photo with the money that arrived (OMT / Whish Money / bank), then approve or reject.':
+      'قارن الصورة بالمبلغ الذي وصل (OMT / Whish Money / المصرف)، ثم اقبل أو ارفض.',
+  'Approved: the payment is recorded on the bill.':
+      'تم القبول: سُجّلت الدفعة على الفاتورة.',
+  'Rejected: the citizen was told why.': 'مرفوض: تم إبلاغ المواطن بالسبب.',
+  '{n} payment proof(s) waiting for review': '{n} إثبات دفع بانتظار المراجعة',
+  'Compare each receipt photo with the money that arrived':
+      'قارن كل صورة إيصال بالمبلغ الذي وصل',
+  'Cancelled by the citizen': 'ألغاه المواطن',
+  'Phone of the unregistered person': 'هاتف الشخص غير المسجّل',
+  // ------------------------------------------------------------ household members (25)
+  'Relation in the household': 'صلة القرابة في الأسرة',
+  'The household this person lives in': 'الأسرة التي يعيش فيها هذا الشخص',
+  'value:head': 'ربّ الأسرة',
+  'value:spouse': 'الزوج / الزوجة',
+  'value:child': 'ابن / ابنة',
+  'value:parent': 'أب / أم',
+  'value:sibling': 'أخ / أخت',
+  // ------------------------------------------------------------ contact info (27)
+  'WhatsApp number': 'رقم واتساب',
+  'Opening hours': 'ساعات العمل',
+  'e.g. Monday-Friday 8:00-14:00': 'مثال: الاثنين-الجمعة 8:00-14:00',
+  'Map location: latitude': 'الموقع على الخريطة: خط العرض',
+  'Map location: longitude': 'الموقع على الخريطة: خط الطول',
+  'From Google Maps: right-click the building, copy the first number':
+      'من خرائط Google: انقر بزر الفأرة الأيمن على المبنى وانسخ الرقم الأول',
+  'The second number': 'الرقم الثاني',
+  'Emergency numbers': 'أرقام الطوارئ',
+  'One per line, "Name: number" - e.g. Civil defense: 125':
+      'رقم في كل سطر، "الاسم: الرقم" - مثال: الدفاع المدني: 125',
+  'Fields marked * are required.': 'الحقول المعلّمة بـ * مطلوبة.',
+  'Identity': 'الهوية',
+  'Contact': 'التواصل',
+  'Household and account': 'الأسرة والحساب',
+  'Internal notes': 'ملاحظات داخلية',
+  'More': 'المزيد',
+  'App account: {phone}': 'حساب التطبيق: {phone}',
+  'active': 'نشط',
+  'linked': 'مربوط',
+  'Export all data': 'تصدير كل البيانات',
+  'Downloads one Excel file with every table (archived records included) and the app accounts. Keep a copy every month in a safe place, e.g. a USB drive at the municipality. It holds personal data - do not share it.':
+      'يُنزّل ملف Excel واحدًا فيه كل الجداول (مع السجلات المؤرشفة) وحسابات التطبيق. احتفظ بنسخة كل شهر في مكان آمن، مثل ذاكرة USB في البلدية. يحتوي على بيانات شخصية - لا تشاركه.',
+  'Reading {done} of {total}: {name}': 'قراءة {done} من {total}: {name}',
+  'Exported {rows} rows from {tables} tables':
+      'تم تصدير {rows} سجلًا من {tables} جدولًا',
+  'Exported, but these could not be read: {names}':
+      'تم التصدير، لكن تعذّرت قراءة: {names}',
+  'could not be read': 'تعذّرت القراءة',
+  'Role': 'الدور',
+  'Waiting for approval': 'بانتظار الموافقة',
+  'Device': 'الجهاز',
+  'Created at': 'تاريخ الإنشاء',
+  'Sweissa municipality - all data': 'بلدية السويسة - كل البيانات',
+  'Exported at': 'تاريخ التصدير',
+  'Exported by': 'صدّره',
+  'Sheet': 'الورقة',
+  'Rows': 'عدد السجلات',
+  'admin': 'مدير',
 };
 
 /// Database rule messages (15-17_*.sql etc.) in Arabic. "%" = a value
@@ -1231,4 +1363,164 @@ const dbMessages = <(String, String)>[
   ),
   ('Choose the first month.', 'اختر الشهر الأول.'),
   ('This phone number is already used.', 'رقم الهاتف هذا مستخدم مسبقاً.'),
+  (
+    'The title must have 3 to 150 characters.',
+    'يجب أن يتكوّن العنوان من 3 إلى 150 حرفاً.',
+  ),
+  (
+    'The description must have 5 to 2000 characters.',
+    'يجب أن يتكوّن الوصف من 5 إلى 2000 حرف.',
+  ),
+  ('The phone number is not valid.', 'رقم الهاتف غير صالح.'),
+  (
+    'Only the administrator can send announcements.',
+    'المسؤول وحده يرسل الإعلانات.',
+  ),
+  (
+    'The title must be 3 to 120 characters.',
+    'يجب أن يكون العنوان من 3 إلى 120 حرفاً.',
+  ),
+  (
+    'The text must be 3 to 1000 characters.',
+    'يجب أن يكون النص من 3 إلى 1000 حرف.',
+  ),
+  (
+    'Nobody in this neighbourhood has the app.',
+    'لا أحد في هذا الحي لديه التطبيق.',
+  ),
+  (
+    'Only verified citizens can send a payment proof.',
+    'إرسال إثبات الدفع للمواطنين الموثّقين فقط.',
+  ),
+  ('This bill is not waiting for a payment.', 'هذه الفاتورة لا تنتظر أي دفعة.'),
+  ('Choose how you paid.', 'اختر طريقة الدفع.'),
+  (
+    'The payment day must be within the last 60 days.',
+    'يجب أن يكون تاريخ الدفع خلال آخر 60 يوماً.',
+  ),
+  ('Add a photo of the payment receipt.', 'أضف صورة إيصال الدفع.'),
+  (
+    'The reference can be at most 100 characters.',
+    'يمكن أن يكون المرجع 100 حرف كحدّ أقصى.',
+  ),
+  (
+    'The note can be at most 500 characters.',
+    'يمكن أن تكون الملاحظة 500 حرف كحدّ أقصى.',
+  ),
+  (
+    'A proof for this bill is already waiting for the municipality.',
+    'يوجد إثبات لهذه الفاتورة بانتظار البلدية.',
+  ),
+  (
+    'Too many payment proofs today. Please try again tomorrow.',
+    'إثباتات دفع كثيرة اليوم. يرجى المحاولة غداً.',
+  ),
+  (
+    'Only the administrator can decide payment proofs.',
+    'المسؤول وحده يقرّر في إثباتات الدفع.',
+  ),
+  ('The payment proof was not found.', 'لم يُعثر على إثبات الدفع.'),
+  (
+    'This payment proof was already decided.',
+    'تم البتّ في إثبات الدفع هذا من قبل.',
+  ),
+  (
+    'Write the reason (the citizen will see it).',
+    'اكتب السبب (سيراه المواطن).',
+  ),
+  (
+    'Only verified citizens can ask for an appointment.',
+    'طلب الموعد للمواطنين الموثّقين فقط.',
+  ),
+  (
+    'The subject must be 3 to 150 characters.',
+    'يجب أن يكون الموضوع من 3 إلى 150 حرفاً.',
+  ),
+  (
+    'The details can be at most 1000 characters.',
+    'يمكن أن تكون التفاصيل 1000 حرف كحدّ أقصى.',
+  ),
+  (
+    'Choose a day from tomorrow up to 60 days ahead.',
+    'اختر يوماً من الغد حتى 60 يوماً قادماً.',
+  ),
+  ('Choose a time between 07:00 and 18:00.', 'اختر وقتاً بين 07:00 و18:00.'),
+  ('You already have 3 upcoming appointments.', 'لديك 3 مواعيد قادمة بالفعل.'),
+  (
+    'Too many appointment requests today. Please try again tomorrow.',
+    'طلبات مواعيد كثيرة اليوم. يرجى المحاولة غداً.',
+  ),
+  (
+    'The reason can be at most 500 characters.',
+    'يمكن أن يكون السبب 500 حرف كحدّ أقصى.',
+  ),
+  (
+    'This appointment cannot be cancelled any more.',
+    'لم يعد بالإمكان إلغاء هذا الموعد.',
+  ),
+  ('Only verified citizens can vote.', 'التصويت للمواطنين الموثّقين فقط.'),
+  ('This poll is not open for voting.', 'هذا الاستطلاع غير مفتوح للتصويت.'),
+  ('Choose an option.', 'اختر خيارًا.'),
+  ('Choose only one option.', 'اختر خيارًا واحدًا فقط.'),
+  ('Choose an option of this poll.', 'اختر خيارًا من هذا الاستطلاع.'),
+  (
+    'You already voted in this poll.',
+    'لقد صوّت هذا الشخص في هذا الاستطلاع من قبل.',
+  ),
+  (
+    'Too many reports from this connection. Please try again tomorrow.',
+    'بلاغات كثيرة من هذا الاتصال. يرجى المحاولة غداً.',
+  ),
+  (
+    'Too many reports today. Please try again later.',
+    'بلاغات كثيرة اليوم. يرجى المحاولة لاحقاً.',
+  ),
+  (
+    'You can send at most 10 reports per day. Please try again tomorrow.',
+    'يمكنك إرسال 10 بلاغات كحدّ أقصى في اليوم. يرجى المحاولة غداً.',
+  ),
+  (
+    'This person lives in household %. Move him to this household first.',
+    'هذا الشخص يعيش في الأسرة %. انقله إلى هذه الأسرة أولاً.',
+  ),
+  (
+    'This person is the head of household %. Choose another head first.',
+    'هذا الشخص ربّ الأسرة %. اختر ربّ أسرة آخر أولاً.',
+  ),
+  (
+    'Only verified citizens can request a paper.',
+    'طلب الأوراق للمواطنين الموثّقين فقط.',
+  ),
+  (
+    'This paper cannot be requested in the app.',
+    'لا يمكن طلب هذه الورقة من التطبيق.',
+  ),
+  (
+    'The details can be at most 1000 characters.',
+    'التفاصيل 1000 حرف كحدّ أقصى.',
+  ),
+  (
+    'You already have an open request for this paper.',
+    'لديك طلب مفتوح لهذه الورقة.',
+  ),
+  (
+    'Too many requests today. Please try again tomorrow.',
+    'طلبات كثيرة اليوم. يرجى المحاولة غداً.',
+  ),
+  (
+    'This request cannot be cancelled any more.',
+    'لم يعد بالإمكان إلغاء هذا الطلب.',
+  ),
+  ('Choose who the paper is for.', 'اختر لمن هذه الورقة.'),
+  ('This person is not in your household.', 'هذا الشخص ليس من أسرتك.'),
+  (
+    'Write the name of the person and how they are related to you.',
+    'اكتب اسم الشخص وصلة قرابته بك.',
+  ),
+  ('You can attach at most 5 files.', 'يمكنك إرفاق 5 ملفات كحدّ أقصى.'),
+  ('A file was attached twice.', 'تم إرفاق ملف مرتين.'),
+  (
+    'A file could not be found. Attach it again.',
+    'تعذّر العثور على أحد الملفات. أرفقه مجدداً.',
+  ),
 ];

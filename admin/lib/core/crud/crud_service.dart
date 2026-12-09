@@ -2,6 +2,7 @@ import 'dart:math';
 
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import '../phone_format.dart';
 import '../storage_service.dart';
 import 'field.dart';
 import 'format.dart';
@@ -153,11 +154,11 @@ class CrudService {
   }
 
   static String refLabel(RefSpec spec, Map<String, dynamic> m) {
-    final parts = spec.labelColumns
-        .map((c) => m[c])
-        .where((v) => v != null && '$v'.trim().isNotEmpty)
-        .map((v) => '$v')
-        .toList();
+    final parts = [
+      for (final c in spec.labelColumns)
+        if (m[c] != null && '${m[c]}'.trim().isNotEmpty)
+          c == 'phone' ? ltr(formatPhone(m[c])) : '${m[c]}',
+    ];
     return parts.isEmpty ? '(no name)' : parts.join(' · ');
   }
 

@@ -16,6 +16,7 @@ final pollVotes = Resource(
   fields: [
     F.ref('poll_id', 'Poll', pollRef, list: true),
     F.ref('option_id', 'Option', pollOptionRef, list: true),
+    F.ref('citizen_id', 'Citizen', citizenRef, list: true),
     F.ref('profile_id', 'Voter', profileRef, list: true),
     F.text('voter_identifier', 'Voter id', list: true, search: true),
   ],

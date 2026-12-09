@@ -4,6 +4,7 @@ import 'crud_service.dart';
 import 'record_form.dart';
 import 'resource.dart';
 import '../i18n.dart';
+import '../branding.dart';
 
 /// For tables with exactly one row (municipality settings): a form page.
 class SingletonPage extends StatefulWidget {
@@ -76,6 +77,10 @@ class _SingletonPageState extends State<SingletonPage> {
                   row: _row,
                   inline: true,
                   onSaved: (saved) {
+                    // a new logo shows in the menu at once
+                    if (widget.resource.table == 'municipality_settings') {
+                      Branding.load();
+                    }
                     setState(() {
                       _row = saved;
                       _version++;
@@ -89,6 +94,16 @@ class _SingletonPageState extends State<SingletonPage> {
             ),
           ),
         ),
+        // extra cards under the form (settings: "Export all data")
+        if (widget.resource.detailExtra != null && _row != null) ...[
+          const SizedBox(height: 16),
+          Center(
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 800),
+              child: widget.resource.detailExtra!(context, _row!, _load),
+            ),
+          ),
+        ],
       ],
     );
   }

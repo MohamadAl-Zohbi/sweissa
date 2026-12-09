@@ -63,6 +63,44 @@ class UsersService {
   static Future<void> resetDevice(String userId) =>
       _client.rpc('admin_reset_device', params: {'p_user_id': userId});
 
+  /// Moves the citizens made THEMSELVES with a WhatsApp code in the last
+  /// 30 days (36_device_move.sql), per account. 3 in 30 days is the limit.
+  static Future<Map<String, DeviceMoves>> recentDeviceMoves() async {
+    final since = DateTime.now()
+        .toUtc()
+        .subtract(const Duration(days: 30))
+        .toIso8601String();
+    final rows = await _client
+        .from('device_moves')
+        .select('user_id, moved_at')
+        .gt('moved_at', since)
+        .order('moved_at', ascending: false);
+    final out = <String, DeviceMoves>{};
+    for (final r in rows) {
+      final id = r['user_id'] as String;
+      final at = DateTime.parse(r['moved_at'] as String).toLocal();
+      final m = out[id];
+      out[id] = DeviceMoves(
+        count: (m?.count ?? 0) + 1,
+        last: m == null || at.isAfter(m.last) ? at : m.last,
+      );
+    }
+    return out;
+  }
+
+  /// Every device move of one account, newest first.
+  static Future<List<Map<String, dynamic>>> deviceMoveHistory(
+    String userId,
+  ) async {
+    final rows = await _client
+        .from('device_moves')
+        .select('from_device_name, to_device_name, moved_at')
+        .eq('user_id', userId)
+        .order('moved_at', ascending: false)
+        .limit(50);
+    return List<Map<String, dynamic>>.from(rows);
+  }
+
   /// Creates an app account for a citizen record and links them.
   /// [phone] defaults to the citizen's phone. Returns the username (phone).
   static Future<String> createAccountForCitizen({

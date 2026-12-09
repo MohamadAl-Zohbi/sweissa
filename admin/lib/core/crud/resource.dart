@@ -26,6 +26,16 @@ class ChildSpec {
   });
 }
 
+/// A titled group of fields on the form and the detail page
+/// ("Identity", "Contact"...). Fields not in any group come last.
+@immutable
+class FieldGroup {
+  final String title;
+  final IconData icon;
+  final List<String> fields;
+  const FieldGroup(this.title, this.icon, this.fields);
+}
+
 /// One database table, described for the admin dashboard.
 /// The generic pages (list, form, detail, export) are built from this.
 class Resource {
@@ -35,6 +45,9 @@ class Resource {
   final String singular; // "Complaint"
   final IconData icon;
   final List<Field> fields;
+
+  /// Optional groups of fields for the form and the detail page.
+  final List<FieldGroup> groups;
 
   /// Fields that make up the record's title on its detail page.
   final List<String> titleFields;
@@ -82,6 +95,7 @@ class Resource {
     required this.singular,
     required this.icon,
     required this.fields,
+    this.groups = const [],
     this.titleFields = const [],
     this.orderBy = 'created_at',
     this.ascending = false,
@@ -107,6 +121,27 @@ class Resource {
       if (f.name == name) return f;
     }
     return null;
+  }
+
+  /// [list] split into the resource's groups, in the groups' order; the
+  /// fields of no group come last (title null when there are no groups).
+  List<({FieldGroup? group, List<Field> fields})> grouped(List<Field> list) {
+    if (groups.isEmpty) return [(group: null, fields: list)];
+    final out = <({FieldGroup? group, List<Field> fields})>[];
+    final used = <String>{};
+    for (final g in groups) {
+      final fs = [for (final n in g.fields) ...list.where((f) => f.name == n)];
+      used.addAll(g.fields);
+      if (fs.isNotEmpty) out.add((group: g, fields: fs));
+    }
+    final rest = list.where((f) => !used.contains(f.name)).toList();
+    if (rest.isNotEmpty) {
+      out.add((
+        group: const FieldGroup('More', Icons.more_horiz, []),
+        fields: rest,
+      ));
+    }
+    return out;
   }
 
   String titleOf(DbRow row) {

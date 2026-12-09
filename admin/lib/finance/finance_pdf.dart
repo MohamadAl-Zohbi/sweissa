@@ -11,6 +11,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import '../core/crud/crud_service.dart';
 import '../core/crud/format.dart';
 import '../core/i18n.dart';
+import '../core/phone_format.dart';
 import '../shared/refs.dart';
 import 'citizen_money.dart';
 
@@ -126,7 +127,7 @@ pw.Widget _header(_Letterhead h, String title, String number) {
   // each part keeps its own direction (Arabic address, English email)
   final contact = [
     s['address'],
-    s['phone'],
+    s['phone'] == null ? null : formatPhone(s['phone']),
     s['email'],
   ].where((v) => v != null && '$v'.trim().isNotEmpty).map((v) => '$v').toList();
   return pw.Column(
@@ -541,7 +542,7 @@ Future<(Uint8List, String)> buildBillPdf(Object invoiceId) async {
                 if (citizen?['national_id'] != null)
                   ('National ID', '${citizen!['national_id']}'),
                 if (citizen?['phone'] != null)
-                  ('Phone', '${citizen!['phone']}'),
+                  ('Phone', formatPhone(citizen!['phone'])),
                 if (citizen?['address'] != null)
                   ('Address', '${citizen!['address']}'),
               ]),
@@ -742,7 +743,8 @@ Future<(Uint8List, String)> buildStatementPdf(Object citizenId) async {
           ('Citizen', _citizenName(citizen)),
           if (citizen['national_id'] != null)
             ('National ID', '${citizen['national_id']}'),
-          if (citizen['phone'] != null) ('Phone', '${citizen['phone']}'),
+          if (citizen['phone'] != null)
+            ('Phone', formatPhone(citizen['phone'])),
           if (citizen['address'] != null) ('Address', '${citizen['address']}'),
         ]),
         pw.SizedBox(height: 12),

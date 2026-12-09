@@ -9,6 +9,7 @@ import 'widgets/reset_password_dialog.dart';
 import 'widgets/user_form_dialog.dart';
 import '../core/crud/format.dart';
 import '../core/i18n.dart';
+import '../core/phone_format.dart';
 
 /// Users list: search, filter, add, edit, reset password, freeze.
 class UsersPage extends StatefulWidget {
@@ -25,6 +26,7 @@ class _UsersPageState extends State<UsersPage> {
   bool _loading = true;
   String? _error;
   List<UserProfile> _users = [];
+  Map<String, DeviceMoves> _moves = {};
 
   @override
   void initState() {
@@ -52,8 +54,15 @@ class _UsersPageState extends State<UsersPage> {
         search: _searchController.text,
         role: _roleFilter,
       );
+      // device moves by WhatsApp code; an older database has none
+      final moves = await UsersService.recentDeviceMoves().catchError(
+        (_) => <String, DeviceMoves>{},
+      );
       if (!mounted || no != _loadNo) return;
-      setState(() => _users = users);
+      setState(() {
+        _users = users;
+        _moves = moves;
+      });
     } catch (e) {
       if (!mounted || no != _loadNo) return;
       setState(() => _error = e.toString());
@@ -155,6 +164,78 @@ class _UsersPageState extends State<UsersPage> {
     }
   }
 
+  Future<void> _deviceHistory(UserProfile u) async {
+    await showDialog<void>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text(tr('Device history: {name}', {'name': u.displayName})),
+        content: SizedBox(
+          width: 460,
+          child: FutureBuilder<List<Map<String, dynamic>>>(
+            future: UsersService.deviceMoveHistory(u.id),
+            builder: (ctx, snap) {
+              if (snap.hasError) return Text('${snap.error}');
+              if (!snap.hasData) {
+                return const SizedBox(
+                  height: 80,
+                  child: Center(child: CircularProgressIndicator()),
+                );
+              }
+              final rows = snap.data!;
+              return Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Text(
+                    tr(
+                      'Moves the citizen made with a WhatsApp code. '
+                      'At most {n} in 30 days; after that only "Reset device" here.',
+                      {'n': '${DeviceMoves.limit}'},
+                    ),
+                    style: Theme.of(ctx).textTheme.bodySmall,
+                  ),
+                  const SizedBox(height: 12),
+                  if (rows.isEmpty)
+                    Text(tr('No device moves.'))
+                  else
+                    Flexible(
+                      child: ListView(
+                        shrinkWrap: true,
+                        children: [
+                          for (final r in rows)
+                            ListTile(
+                              dense: true,
+                              leading: const Icon(Icons.swap_horiz),
+                              title: Text(
+                                '${r['from_device_name'] ?? tr('no device')}  →  '
+                                '${r['to_device_name'] ?? tr('unknown device')}',
+                              ),
+                              subtitle: Text(
+                                fmtDateTime(
+                                  DateTime.parse(
+                                    r['moved_at'] as String,
+                                  ).toLocal(),
+                                ),
+                              ),
+                            ),
+                        ],
+                      ),
+                    ),
+                ],
+              );
+            },
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx),
+            child: Text(tr('Close')),
+          ),
+        ],
+      ),
+    );
+  }
+
   void _toast(String msg) {
     if (!mounted) return;
     ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(msg)));
@@ -248,10 +329,17 @@ class _UsersPageState extends State<UsersPage> {
         final u = _users[i];
         final isMe = u.id == me;
         final isAdmin = u.role == 'admin';
+        final moves = _moves[u.id];
         final subtitle = [
-          u.phone,
+          if (u.phone?.isNotEmpty == true) ltr(formatPhone(u.phone)),
           u.realEmail,
           if (u.hasDevice) '📱 ${u.deviceName ?? tr('linked phone')}',
+          if (moves != null)
+            tr('moved by WhatsApp code on {date} ({n} of {max} in 30 days)', {
+              'date': fmtDate(moves.last),
+              'n': '${moves.count}',
+              'max': '${DeviceMoves.limit}',
+            }),
         ].where((x) => x != null && x.isNotEmpty).join(' • ');
 
         return ListTile(
@@ -262,7 +350,9 @@ class _UsersPageState extends State<UsersPage> {
                 : null,
             child: u.avatarUrl == null
                 ? (u.isActive
-                      ? Text(u.displayName.characters.first.toUpperCase())
+                      ? (u.fullName.isNotEmpty
+                            ? Text(u.fullName.characters.first.toUpperCase())
+                            : const Icon(Icons.person_outline))
                       : const Icon(Icons.ac_unit, color: Colors.blueGrey))
                 : null,
           ),
@@ -282,6 +372,8 @@ class _UsersPageState extends State<UsersPage> {
               if (u.mustChangePassword)
                 _Tag(tr('temp password'), Colors.orange),
               if (u.hasDevice) _Tag(tr('phone linked'), Colors.green),
+              if (moves != null && moves.atLimit)
+                _Tag(tr('device move limit reached'), Colors.orange),
               if (isMe)
                 Text(tr('(you)'), style: const TextStyle(color: Colors.grey)),
             ],
@@ -299,6 +391,8 @@ class _UsersPageState extends State<UsersPage> {
                   _toggleFreeze(u);
                 case 'device':
                   _resetDevice(u);
+                case 'history':
+                  _deviceHistory(u);
               }
             },
             itemBuilder: (_) => [
@@ -325,6 +419,14 @@ class _UsersPageState extends State<UsersPage> {
                   child: ListTile(
                     leading: Icon(Icons.phonelink_erase),
                     title: Text(tr('Reset device')),
+                  ),
+                ),
+              if (!isAdmin)
+                PopupMenuItem(
+                  value: 'history',
+                  child: ListTile(
+                    leading: Icon(Icons.history),
+                    title: Text(tr('Device history')),
                   ),
                 ),
               if (!isMe && !isAdmin)

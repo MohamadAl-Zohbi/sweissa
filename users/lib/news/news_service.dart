@@ -20,4 +20,35 @@ class NewsService {
 
     return rows.map(News.fromMap).toList();
   }
+
+  /// One page of published news, newest first, optionally of one category.
+  static Future<List<News>> page({
+    required int offset,
+    int size = 20,
+    String? category,
+  }) async {
+    var q = _client.from('news').select(_columns).eq('is_published', true);
+    if (category != null) q = q.eq('category', category);
+    final rows = await q
+        .order('published_at', ascending: false, nullsFirst: false)
+        .order('id')
+        .range(offset, offset + size - 1);
+    return rows.map(News.fromMap).toList();
+  }
+
+  /// The categories that have published news (for the filter chips).
+  static Future<List<String>> categories() async {
+    final rows = await _client
+        .from('news')
+        .select('category')
+        .eq('is_published', true)
+        .not('category', 'is', null)
+        .limit(1000);
+    final set = <String>{
+      for (final r in rows)
+        if ('${r['category'] ?? ''}'.trim().isNotEmpty)
+          '${r['category']}'.trim(),
+    };
+    return set.toList()..sort();
+  }
 }

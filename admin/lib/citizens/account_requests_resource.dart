@@ -34,11 +34,10 @@ final accountRequests = Resource(
     ),
     F.date('date_of_birth', 'Date of birth', list: true),
     F.choice('gender', 'Gender', const ['male', 'female', 'other']),
-    F.text(
+    F.phone(
       'phone',
       'Phone of the account',
       list: true,
-      search: true,
       computed: true,
       hint: 'From the verified account, not typed by the person',
     ),

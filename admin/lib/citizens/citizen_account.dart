@@ -7,6 +7,7 @@ import '../users/users_service.dart';
 import '../users/widgets/user_form_dialog.dart' show CredentialsDialog;
 import '../core/i18n.dart';
 import '../core/one_at_a_time.dart';
+import '../core/phone_format.dart';
 import '../core/error_text.dart';
 
 /// "App account" box on a citizen's detail page.
@@ -159,13 +160,17 @@ class _CitizenAccountCardState extends State<CitizenAccountCard> {
       if (a != null &&
           a['is_active'] == true &&
           a['must_change_password'] != true)
-        _chip('active', Colors.green),
+        _chip(tr('active'), Colors.green),
     ];
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Text(
-          'App account: ${a?['phone'] ?? c['ref__profile_id'] ?? 'linked'}',
+          tr('App account: {phone}', {
+            'phone': a?['phone'] != null
+                ? ltr(formatPhone(a!['phone']))
+                : '${c['ref__profile_id'] ?? tr('linked')}',
+          }),
           style: const TextStyle(fontWeight: FontWeight.w600),
         ),
         if (_loading) const LinearProgressIndicator(minHeight: 2),

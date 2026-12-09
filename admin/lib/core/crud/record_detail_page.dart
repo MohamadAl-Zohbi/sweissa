@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../app_theme.dart';
 import 'crud_service.dart';
 import 'field.dart';
 import 'file_widgets.dart';
@@ -127,36 +128,21 @@ class _RecordDetailPageState extends State<RecordDetailPage> {
     return Scaffold(
       appBar: AppBar(
         title: Text(row == null ? tr(r.singular) : r.titleOf(row)),
-        actions: [
-          if (row != null && r.canEdit)
-            IconButton(
-              icon: const Icon(Icons.edit),
-              tooltip: tr('Edit'),
-              onPressed: _edit,
-            ),
-          if (row != null && r.archivable && r.canEdit)
-            Resource.isArchived(row)
-                ? IconButton(
-                    icon: const Icon(Icons.unarchive),
-                    tooltip: tr('Restore'),
-                    onPressed: _restore,
-                  )
-                : IconButton(
-                    icon: const Icon(Icons.archive_outlined),
-                    tooltip: tr('Archive'),
-                    onPressed: _archive,
-                  ),
-          if (row != null && r.canDelete)
-            IconButton(
-              icon: const Icon(Icons.delete_outline),
-              tooltip: tr('Delete'),
-              onPressed: _delete,
-            ),
-        ],
       ),
       body: _body(),
     );
   }
+
+  /// Filled by the database (who / when); shown small at the bottom.
+  static const _systemFields = {
+    'created_by',
+    'updated_by',
+    'archived_at',
+    'archived_by',
+    'archive_reason',
+  };
+
+  bool _showEmpty = false;
 
   Widget _body() {
     if (_loading && _row == null) {
@@ -167,46 +153,327 @@ class _RecordDetailPageState extends State<RecordDetailPage> {
     }
     final row = _row!;
     return ListView(
-      padding: const EdgeInsets.all(16),
+      padding: const EdgeInsets.fromLTRB(20, 20, 20, 32),
       children: [
         if (r.archivable && Resource.isArchived(row)) _archivedBanner(row),
-        Card(
-          child: Padding(
-            padding: const EdgeInsets.all(16),
-            child: Row(
-              children: [
-                CircleAvatar(child: Icon(r.icon)),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: Text(
-                    tr(r.singular),
-                    style: Theme.of(context).textTheme.titleMedium,
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ),
-        const SizedBox(height: 8),
-        Card(
-          child: Padding(
-            padding: const EdgeInsets.all(16),
-            child: _fieldsGrid(row),
-          ),
+        _header(row),
+        const SizedBox(height: 16),
+        _panel(
+          icon: Icons.info_outline,
+          title: tr('Details'),
+          child: _fieldsGrid(row),
         ),
         if (r.detailExtra != null) ...[
-          const SizedBox(height: 8),
-          KeyedSubtree(
-            key: ValueKey(_version),
-            child: r.detailExtra!(context, row, () {
-              // a button may also have changed the lists below
-              setState(() => _childVersion++);
-              _load(quiet: true);
-            }),
+          const SizedBox(height: 16),
+          // extra cards (account, money, payment...) look like the panels
+          Theme(
+            data: Theme.of(context).copyWith(
+              cardTheme: Theme.of(context).cardTheme.copyWith(
+                margin: const EdgeInsets.only(bottom: 8),
+                color: Colors.white,
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(16),
+                  side: const BorderSide(color: AppColors.border),
+                ),
+              ),
+            ),
+            child: KeyedSubtree(
+              key: ValueKey(_version),
+              child: r.detailExtra!(context, row, () {
+                // a button may also have changed the lists below
+                setState(() => _childVersion++);
+                _load(quiet: true);
+              }),
+            ),
           ),
         ],
         for (final c in r.children) _childSection(c, row),
+        _recordInfo(row),
       ],
+    );
+  }
+
+  /// Name, type, status and the main actions (labelled buttons).
+  Widget _header(DbRow row) {
+    final theme = Theme.of(context);
+    final badge = r.fields.where((f) => f.badge && row[f.name] != null);
+    final archived = r.archivable && Resource.isArchived(row);
+    final actions = <Widget>[
+      if (r.canEdit)
+        FilledButton.icon(
+          icon: const Icon(Icons.edit_outlined, size: 18),
+          label: Text(tr('Edit')),
+          onPressed: _edit,
+        ),
+      if (r.archivable && r.canEdit)
+        OutlinedButton.icon(
+          icon: Icon(
+            archived ? Icons.unarchive_outlined : Icons.archive_outlined,
+            size: 18,
+          ),
+          label: Text(tr(archived ? 'Restore' : 'Archive')),
+          onPressed: archived ? _restore : _archive,
+        ),
+      if (r.canDelete)
+        TextButton.icon(
+          style: TextButton.styleFrom(foregroundColor: Colors.red.shade700),
+          icon: const Icon(Icons.delete_outline, size: 18),
+          label: Text(tr('Delete')),
+          onPressed: _delete,
+        ),
+    ];
+    return Container(
+      padding: const EdgeInsets.all(20),
+      decoration: _box(),
+      child: Wrap(
+        spacing: 16,
+        runSpacing: 16,
+        alignment: WrapAlignment.spaceBetween,
+        crossAxisAlignment: WrapCrossAlignment.center,
+        children: [
+          Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Container(
+                width: 52,
+                height: 52,
+                decoration: BoxDecoration(
+                  gradient: AppColors.heroGradient,
+                  borderRadius: BorderRadius.circular(14),
+                ),
+                child: Icon(r.icon, color: Colors.white, size: 26),
+              ),
+              const SizedBox(width: 14),
+              ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 560),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      tr(r.singular).toUpperCase(),
+                      style: theme.textTheme.labelSmall?.copyWith(
+                        color: AppColors.textMuted,
+                        letterSpacing: 0.8,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      r.titleOf(row),
+                      style: theme.textTheme.titleLarge?.copyWith(
+                        fontWeight: FontWeight.bold,
+                      ),
+                    ),
+                    if (badge.isNotEmpty || archived) ...[
+                      const SizedBox(height: 6),
+                      Wrap(
+                        spacing: 6,
+                        children: [
+                          for (final f in badge) StatusBadge('${row[f.name]}'),
+                          if (archived) StatusBadge('archived'),
+                        ],
+                      ),
+                    ],
+                  ],
+                ),
+              ),
+            ],
+          ),
+          if (actions.isNotEmpty)
+            Wrap(spacing: 8, runSpacing: 8, children: actions),
+        ],
+      ),
+    );
+  }
+
+  BoxDecoration _box() => BoxDecoration(
+    color: Colors.white,
+    borderRadius: BorderRadius.circular(16),
+    border: Border.all(color: AppColors.border),
+    boxShadow: [
+      BoxShadow(
+        color: AppColors.primaryDark.withValues(alpha: 0.04),
+        blurRadius: 16,
+        offset: const Offset(0, 4),
+      ),
+    ],
+  );
+
+  /// A white section with a small icon + title.
+  Widget _panel({
+    required IconData icon,
+    required String title,
+    Widget? trailing,
+    required Widget child,
+  }) {
+    return Container(
+      decoration: _box(),
+      padding: const EdgeInsets.fromLTRB(20, 16, 20, 20),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            children: [
+              Container(
+                width: 32,
+                height: 32,
+                decoration: BoxDecoration(
+                  color: AppColors.primary.withValues(alpha: 0.08),
+                  borderRadius: BorderRadius.circular(9),
+                ),
+                child: Icon(icon, size: 18, color: AppColors.primary),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Text(
+                  title,
+                  style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+              ),
+              ?trailing,
+            ],
+          ),
+          const SizedBox(height: 16),
+          child,
+        ],
+      ),
+    );
+  }
+
+  bool _isEmpty(DbRow row, Field f) {
+    final v = row[f.name];
+    return v == null || '$v'.trim().isEmpty;
+  }
+
+  Widget _fieldsGrid(DbRow row) {
+    final all = r.fields.where((f) => !_systemFields.contains(f.name)).toList();
+    final empty = all.where((f) => _isEmpty(row, f)).toList();
+    final fields = _showEmpty
+        ? all
+        : all.where((f) => !_isEmpty(row, f)).toList();
+    return LayoutBuilder(
+      builder: (context, c) {
+        final w = c.maxWidth >= 900
+            ? (c.maxWidth - 64) / 3
+            : c.maxWidth >= 560
+            ? (c.maxWidth - 32) / 2
+            : c.maxWidth;
+        Widget grid(List<Field> list) => Wrap(
+          spacing: 32,
+          runSpacing: 18,
+          children: [
+            for (final f in list)
+              SizedBox(
+                width: f.type == FieldType.multiline ? c.maxWidth : w,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      tr(f.label),
+                      style: const TextStyle(
+                        color: AppColors.textMuted,
+                        fontSize: 12.5,
+                      ),
+                    ),
+                    const SizedBox(height: 3),
+                    DefaultTextStyle.merge(
+                      style: const TextStyle(
+                        fontSize: 15,
+                        fontWeight: FontWeight.w500,
+                      ),
+                      child: _value(f, row),
+                    ),
+                  ],
+                ),
+              ),
+          ],
+        );
+        final groups = r.grouped(fields);
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            for (final (i, g) in groups.indexed) ...[
+              if (g.group != null)
+                Padding(
+                  padding: EdgeInsets.only(top: i == 0 ? 0 : 22, bottom: 12),
+                  child: Row(
+                    children: [
+                      Icon(g.group!.icon, size: 16, color: AppColors.primary),
+                      const SizedBox(width: 6),
+                      Text(
+                        tr(g.group!.title),
+                        style: const TextStyle(
+                          color: AppColors.primary,
+                          fontWeight: FontWeight.w700,
+                          fontSize: 13,
+                        ),
+                      ),
+                      const SizedBox(width: 10),
+                      const Expanded(child: Divider(color: AppColors.border)),
+                    ],
+                  ),
+                ),
+              grid(g.fields),
+            ],
+            if (empty.isNotEmpty) ...[
+              const SizedBox(height: 10),
+              TextButton.icon(
+                style: TextButton.styleFrom(
+                  foregroundColor: AppColors.textMuted,
+                  padding: EdgeInsets.zero,
+                ),
+                icon: Icon(
+                  _showEmpty ? Icons.expand_less : Icons.expand_more,
+                  size: 18,
+                ),
+                label: Text(
+                  _showEmpty
+                      ? tr('Hide empty fields')
+                      : tr('Show empty fields ({n})', {'n': empty.length}),
+                ),
+                onPressed: () => setState(() => _showEmpty = !_showEmpty),
+              ),
+            ],
+          ],
+        );
+      },
+    );
+  }
+
+  /// Who made / changed the record, and when — small, at the bottom.
+  Widget _recordInfo(DbRow row) {
+    const created = Field('created_at', 'Created', FieldType.dateTime);
+    const updated = Field('updated_at', 'Last updated', FieldType.dateTime);
+    final items = <String>[
+      for (final f in [
+        if (r.hasCreatedAt) created,
+        ...r.fields.where(
+          (f) =>
+              (f.name == 'created_by' || f.name == 'updated_by') &&
+              !_isEmpty(row, f),
+        ),
+        if (r.hasUpdatedAt) updated,
+      ])
+        if (!_isEmpty(row, f)) '${tr(f.label)}: ${display(f, row)}',
+    ];
+    if (items.isEmpty) return const SizedBox.shrink();
+    return Padding(
+      padding: const EdgeInsets.only(top: 16),
+      child: Wrap(
+        spacing: 18,
+        runSpacing: 6,
+        crossAxisAlignment: WrapCrossAlignment.center,
+        children: [
+          const Icon(Icons.history, size: 16, color: AppColors.textMuted),
+          for (final t in items)
+            Text(
+              t,
+              style: const TextStyle(color: AppColors.textMuted, fontSize: 12),
+            ),
+        ],
+      ),
     );
   }
 
@@ -239,54 +506,20 @@ class _RecordDetailPageState extends State<RecordDetailPage> {
     );
   }
 
-  Widget _fieldsGrid(DbRow row) {
-    const created = Field('created_at', 'Created', FieldType.dateTime);
-    const updated = Field('updated_at', 'Last updated', FieldType.dateTime);
-    final fields = [
-      ...r.fields,
-      if (r.hasCreatedAt) created,
-      if (r.hasUpdatedAt) updated,
-    ];
-    return LayoutBuilder(
-      builder: (context, c) {
-        final w = c.maxWidth >= 900
-            ? (c.maxWidth - 48) / 3
-            : c.maxWidth >= 560
-            ? (c.maxWidth - 24) / 2
-            : c.maxWidth;
-        return Wrap(
-          spacing: 24,
-          runSpacing: 16,
-          children: [
-            for (final f in fields)
-              SizedBox(
-                width: f.type == FieldType.multiline ? c.maxWidth : w,
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      tr(f.label),
-                      style: const TextStyle(color: Colors.grey, fontSize: 12),
-                    ),
-                    const SizedBox(height: 2),
-                    _value(f, row),
-                  ],
-                ),
-              ),
-          ],
-        );
-      },
-    );
-  }
-
   Widget _value(Field f, DbRow row) {
     final v = row[f.name];
     if (v == null || '$v'.isEmpty) {
-      return const Text('—', style: TextStyle(color: Colors.grey));
+      return const Text('—', style: TextStyle(color: AppColors.textMuted));
     }
     if (f.type == FieldType.file) return FileValueView('$v');
+    if (f.type == FieldType.boolean) {
+      return Text(tr(v == true ? 'Yes' : 'No'));
+    }
     if (f.badge) {
-      return Align(alignment: Alignment.centerLeft, child: StatusBadge('$v'));
+      return Align(
+        alignment: AlignmentDirectional.centerStart,
+        child: StatusBadge('$v'),
+      );
     }
 
     final target = f.ref?.resourceKey == null
@@ -318,24 +551,14 @@ class _RecordDetailPageState extends State<RecordDetailPage> {
     final child = ResourceRegistry.byKey[c.resourceKey];
     if (child == null) return const SizedBox.shrink();
     final parentValue = row[c.parentColumn];
-    return Card(
-      margin: const EdgeInsets.only(top: 16),
-      child: Padding(
-        padding: const EdgeInsets.all(12),
+    return Padding(
+      padding: const EdgeInsets.only(top: 16),
+      child: _panel(
+        icon: child.icon,
+        title: tr(c.title ?? child.title),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Row(
-              children: [
-                Icon(child.icon, size: 20),
-                const SizedBox(width: 8),
-                Text(
-                  tr(c.title ?? child.title),
-                  style: Theme.of(context).textTheme.titleMedium,
-                ),
-              ],
-            ),
-            const SizedBox(height: 8),
             if (parentValue == null)
               Text(
                 tr('Set "{field}" first to see {items}.', {

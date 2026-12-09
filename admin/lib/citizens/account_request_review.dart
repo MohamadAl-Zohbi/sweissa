@@ -7,6 +7,7 @@ import '../core/crud/record_form.dart';
 import '../core/crud/resource.dart';
 import '../core/i18n.dart';
 import '../core/one_at_a_time.dart';
+import '../core/phone_format.dart';
 import '../requests/request_workflow.dart';
 
 /// Review of one account request: the citizens that may be this person
@@ -487,7 +488,7 @@ class _AccountRequestReviewState extends State<AccountRequestReview> {
                   '${tr('Father name')}: ${v('father_name')} · '
                   '${tr('National ID')}: ${ltr(v('national_id'))} · '
                   '${tr('Date of birth')}: ${ltr(v('date_of_birth'))} · '
-                  '${tr('Phone')}: ${ltr(v('phone'))}',
+                  '${tr('Phone')}: ${ltr(m.m['phone'] == null ? '—' : formatPhone(m.m['phone']))}',
                   style: const TextStyle(fontSize: 13),
                 ),
                 const SizedBox(height: 4),

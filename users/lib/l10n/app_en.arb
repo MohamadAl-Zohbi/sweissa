@@ -51,6 +51,748 @@
   "accountFrozenTitle": "Account frozen",
   "accountFrozenMessage": "Your account has been frozen, so you have been logged out.\nPlease contact the administration.",
   "ok": "OK",
-  "otherDeviceTitle": "Linked to another phone",
-  "errorOtherDevice": "This account is linked to another phone.\nTo use it on this phone, please contact the administration."
+  "otherDeviceTitle": "Used on another device",
+  "errorOtherDevice": "Your account is now used on another device.\nTo use it here, log in again and confirm with a WhatsApp code.",
+  "currentPasswordLabel": "Current password",
+  "currentPasswordRequired": "Enter your current password",
+  "errorWrongCurrentPassword": "The current password is wrong.",
+  "errorTooManyAttempts": "Too many attempts. Wait a few minutes and try again.",
+  "servicesTitle": "Services",
+  "myMoney": "My money",
+  "myMoneySubtitle": "My bills, payments and fees",
+  "myBills": "Bills",
+  "myPayments": "Payments",
+  "myFees": "Fees",
+  "moneyLoadError": "Could not load your bills.",
+  "moneyNeedsPasswordChange": "Change the password you got from the municipality first (account menu → Change password). Then your bills appear here.",
+  "moneyNotLinked": "Your account is not linked to a citizen record yet. Please contact the municipality.",
+  "nothingOwed": "Nothing to pay. Thank you!",
+  "stillToPay": "Still to pay",
+  "overdue": "Overdue",
+  "alreadyPaid": "Paid",
+  "dueDate": "Due",
+  "leftToPay": "Left to pay",
+  "receipt": "Receipt",
+  "paymentCancelled": "Cancelled",
+  "yearlyFee": "Yearly fee",
+  "monthlyFee": "Monthly fee",
+  "householdFee": "Household",
+  "billDate": "Date",
+  "subtotal": "Subtotal",
+  "discount": "Discount",
+  "total": "Total",
+  "cancelReason": "Reason",
+  "billLines": "Details",
+  "noBills": "No bills.",
+  "noPayments": "No payments.",
+  "noFees": "No fees.",
+  "statusUnpaid": "Unpaid",
+  "statusPartiallyPaid": "Partly paid",
+  "statusPaid": "Paid",
+  "statusCancelled": "Cancelled",
+  "statusExempted": "Exempted",
+  "myProfile": "My profile",
+  "myProfileSubtitle": "My record, household and account",
+  "profileLoadError": "Could not load your profile.",
+  "profileNotVerified": "Your account is not verified yet: it is not linked to a citizen record. Please contact the municipality.",
+  "verifiedCitizen": "Verified citizen",
+  "notVerified": "Not verified yet",
+  "myRecord": "My record",
+  "fullName": "Full name",
+  "fatherName": "Father's name",
+  "motherName": "Mother's name",
+  "nationalId": "National ID",
+  "dateOfBirth": "Date of birth",
+  "gender": "Gender",
+  "genderMale": "Male",
+  "genderFemale": "Female",
+  "genderOther": "Other",
+  "email": "Email",
+  "address": "Address",
+  "neighborhood": "Neighborhood",
+  "familyMembers": "Family members",
+  "recordCorrectionNote": "This is your official record at the municipality. To correct something, please contact the municipality.",
+  "myHousehold": "My household",
+  "householdNumber": "Household no.",
+  "householdMembers": "Members",
+  "myAccount": "My account",
+  "loginPhone": "Login phone",
+  "linkedDevice": "Linked phone",
+  "linkedDeviceNote": "Your account works on one phone. To use another phone, contact the municipality.",
+  "reportProblem": "Report a problem",
+  "reportProblemSubtitle": "Roads, water, electricity, waste…",
+  "myReports": "My reports",
+  "myReportsSubtitle": "Follow your reports and the answers",
+  "reportAsCitizen": "You report as a verified citizen. You can follow this report in \"My reports\".",
+  "reportAsGuest": "You report as an unregistered person. Leave a phone number if you want the municipality to call you back.",
+  "category": "Category",
+  "categoryRoads": "Roads",
+  "categoryWater": "Water",
+  "categoryElectricity": "Electricity / lighting",
+  "categoryWaste": "Waste",
+  "categoryOther": "Other",
+  "reportTitle": "Title",
+  "reportTitleHint": "e.g. Broken street light",
+  "reportTitleShort": "Write a title (at least 3 characters)",
+  "reportDescription": "Description",
+  "reportDescriptionShort": "Describe the problem (at least 5 characters)",
+  "reportLocation": "Location (optional)",
+  "reportLocationHint": "Street, near…",
+  "reportPhoneOptional": "Phone number (optional)",
+  "reportPhoneInvalid": "The phone number is not valid",
+  "reportGuestNote": "Verified citizens can also add a photo and follow their reports in the app.",
+  "takePhoto": "Take a photo",
+  "choosePhoto": "Choose a photo",
+  "removePhoto": "Remove the photo",
+  "photoTooBig": "The photo is too large (max 5 MB).",
+  "photoError": "Could not open the photo.",
+  "sendReport": "Send report",
+  "reportSentTitle": "Thank you!",
+  "reportSentCitizen": "Your report was sent to the municipality. You can follow it in \"My reports\".",
+  "reportSentGuest": "Your report was sent to the municipality.",
+  "reportTooManyConnection": "Too many reports from this connection. Please try again tomorrow.",
+  "reportTooManyToday": "Too many reports today. Please try again later.",
+  "reportTooManyPerDay": "You can send at most 10 reports per day. Please try again tomorrow.",
+  "reportInvalid": "Please check the title, the description and the phone number.",
+  "noReports": "You have not sent any report yet.",
+  "myReportsNotVerified": "Your account is not verified yet, so your reports are not listed here. You can still report a problem.",
+  "municipalityAnswer": "Answer from the municipality",
+  "reportPending": "Received",
+  "reportReviewing": "Under review",
+  "reportInProgress": "In progress",
+  "reportResolved": "Resolved",
+  "reportRejected": "Rejected",
+  "notifications": "Notifications",
+  "noNotifications": "No notifications yet.",
+  "notifRequestApproved": "Your account is approved. You are now a verified citizen.",
+  "notifRequestNeedsInfo": "The municipality needs more information for your account.",
+  "notifRequestRefused": "Your account request was refused.",
+  "notifRequestUpdated": "Your account request was updated.",
+  "notifReportStatus": "Your report \"{title}\" is now: {status}",
+  "@notifReportStatus": {
+    "placeholders": {
+      "title": {
+        "type": "String"
+      },
+      "status": {
+        "type": "String"
+      }
+    }
+  },
+  "notifNewBill": "New bill {number}",
+  "@notifNewBill": {
+    "placeholders": {
+      "number": {
+        "type": "String"
+      }
+    }
+  },
+  "notifPayment": "Payment received: {amount}",
+  "@notifPayment": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "notifReceipt": "Receipt {number}",
+  "@notifReceipt": {
+    "placeholders": {
+      "number": {
+        "type": "String"
+      }
+    }
+  },
+  "notifNewFee": "New fee: {name} – {amount}",
+  "@notifNewFee": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "noHousehold": "You are not linked to a household yet. Please contact the municipality.",
+  "headOfHousehold": "Head of household",
+  "myRelation": "Your relation",
+  "householdMembersList": "Members of the household",
+  "you": "you",
+  "householdCorrectionNote": "To change your household or its members, please contact the municipality.",
+  "roleHead": "Head of household",
+  "roleSpouse": "Spouse",
+  "roleChild": "Son / daughter",
+  "roleParent": "Father / mother",
+  "roleSibling": "Brother / sister",
+  "roleOther": "Other",
+  "notifBillCancelled": "Bill {number} was cancelled",
+  "@notifBillCancelled": {
+    "placeholders": {
+      "number": {
+        "type": "String"
+      }
+    }
+  },
+  "notifPaymentCancelled": "Payment of {amount} was cancelled",
+  "@notifPaymentCancelled": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "notifFeeExempted": "You are exempted from: {name}",
+  "@notifFeeExempted": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "notifReason": "Reason: {reason}",
+  "@notifReason": {
+    "placeholders": {
+      "reason": {
+        "type": "String"
+      }
+    }
+  },
+  "seeAll": "See all",
+  "allNews": "All news",
+  "allCategories": "All",
+  "contactUs": "Contact the municipality",
+  "contactSubtitle": "Phone, WhatsApp, hours, location, emergency numbers",
+  "callUs": "Phone",
+  "website": "Website",
+  "openingHours": "Opening hours",
+  "showOnMap": "Show on the map",
+  "noContactInfo": "The contact details are not available yet.",
+  "emergencyNumbers": "Emergency numbers",
+  "cannotOpen": "Could not open it on this device.",
+  "polls": "Polls",
+  "pollsSubtitle": "Give your opinion on the municipality's questions",
+  "noPolls": "There are no open polls right now.",
+  "vote": "Vote",
+  "voteConfirm": "Send your vote?",
+  "voteFinal": "A vote cannot be changed after it is sent.",
+  "voteSent": "Thank you, your vote was counted.",
+  "chooseSeveral": "You can choose more than one",
+  "pollClosesOn": "Closes on {date}",
+  "@pollClosesOn": {
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "loginToVote": "Log in to vote",
+  "onlyVerifiedVote": "Only verified citizens can vote. The municipality will verify your account.",
+  "pollNotOpen": "This poll is closed.",
+  "alreadyVoted": "You already voted in this poll.",
+  "youVoted": "You voted",
+  "pollVoters": "{count, plural, =1{1 person voted} other{{count} people voted}}",
+  "@pollVoters": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "receiptTitle": "Payment receipt",
+  "receiptNo": "Receipt no.",
+  "paymentDate": "Payment date",
+  "receivedFrom": "Received from",
+  "forBill": "For bill",
+  "paymentMethod": "Payment method",
+  "methodCash": "Cash",
+  "methodBank": "Bank transfer",
+  "methodCheck": "Check",
+  "methodCard": "Card",
+  "methodOther": "Other",
+  "reference": "Reference",
+  "amountReceived": "Amount received",
+  "billToday": "The bill today",
+  "cancelledStamp": "CANCELLED",
+  "receiptCopyNote": "Electronic copy for your records · printed on {date}",
+  "downloadReceipt": "Receipt (PDF)",
+  "pdfError": "Could not make the PDF. Please try again.",
+  "@receiptCopyNote": {
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "billTitle": "Bill",
+  "billedTo": "Billed to",
+  "colStatus": "Status",
+  "colDescription": "Description",
+  "colQty": "Qty",
+  "colUnitPrice": "Unit price",
+  "colAmount": "Amount",
+  "colDate": "Date",
+  "colBill": "Bill",
+  "colLeft": "Left",
+  "colFee": "Fee",
+  "colPeriod": "Period",
+  "statementTitle": "Account statement",
+  "billedTotal": "Billed",
+  "feesNotBilled": "Fees not billed yet",
+  "pageOf": "Page {p} of {n}",
+  "downloadBill": "Bill (PDF)",
+  "downloadStatement": "Statement (PDF)",
+  "@pageOf": {
+    "placeholders": {
+      "p": {
+        "type": "int"
+      },
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "accountOf": "Account of",
+  "appointments": "Appointments",
+  "appointmentsSubtitle": "Ask to meet the municipality",
+  "requestAppointment": "Ask for an appointment",
+  "noAppointments": "You have no appointments.",
+  "apptSubject": "Subject",
+  "apptSubjectHint": "e.g. Meeting with the mayor about my building permit",
+  "apptDetails": "Details (optional)",
+  "apptDay": "Preferred day",
+  "apptTime": "Preferred time",
+  "apptTimeHint": "Between 07:00 and 18:00. The municipality confirms the final day and time.",
+  "apptSend": "Send the request",
+  "apptSent": "Your request was sent. You will be notified when the municipality answers.",
+  "apptPending": "Waiting for the municipality",
+  "apptConfirmed": "Confirmed",
+  "apptCompleted": "Done",
+  "apptCancelled": "Cancelled",
+  "apptWith": "With {name}",
+  "apptYouCancelled": "You cancelled it",
+  "apptUpcoming": "Upcoming",
+  "apptPast": "Past",
+  "apptCancel": "Cancel the appointment",
+  "apptCancelReason": "Reason (optional)",
+  "apptCancelDone": "The appointment was cancelled.",
+  "apptKeep": "Keep it",
+  "apptOnlyVerified": "Only verified citizens can ask for an appointment. The municipality will verify your account.",
+  "apptTooMany": "You already have 3 upcoming appointments.",
+  "apptTooManyToday": "Too many requests today. Please try again tomorrow.",
+  "apptBadDay": "Choose a day from tomorrow up to 60 days ahead.",
+  "apptBadTime": "Choose a time between 07:00 and 18:00.",
+  "apptCannotCancel": "This appointment cannot be cancelled any more.",
+  "apptSubjectShort": "Write at least 3 characters.",
+  "notifApptConfirmed": "Your appointment is confirmed: {subject}",
+  "notifApptMoved": "Your appointment was moved: {subject}",
+  "notifApptCancelled": "Your appointment was cancelled: {subject}",
+  "notifApptCompleted": "Your appointment is done: {subject}",
+  "notifApptNew": "New appointment: {subject}",
+  "@apptWith": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "@notifApptConfirmed": {
+    "placeholders": {
+      "subject": {
+        "type": "String"
+      }
+    }
+  },
+  "@notifApptMoved": {
+    "placeholders": {
+      "subject": {
+        "type": "String"
+      }
+    }
+  },
+  "@notifApptCancelled": {
+    "placeholders": {
+      "subject": {
+        "type": "String"
+      }
+    }
+  },
+  "@notifApptCompleted": {
+    "placeholders": {
+      "subject": {
+        "type": "String"
+      }
+    }
+  },
+  "@notifApptNew": {
+    "placeholders": {
+      "subject": {
+        "type": "String"
+      }
+    }
+  },
+  "proofButton": "I paid — send the receipt",
+  "proofButtonHint": "Paid by OMT, Whish Money or a bank transfer? Send a photo of the receipt and the municipality will mark the bill as paid.",
+  "proofTitle": "Send the payment receipt",
+  "proofHowItWorks": "The municipality compares your receipt with the money that arrived, then records the payment on this bill. You get a notification.",
+  "proofPaidBy": "How did you pay?",
+  "proofBank": "Bank transfer",
+  "proofOther": "Other",
+  "proofAmount": "Amount you paid",
+  "proofAmountInvalid": "Write an amount more than 0",
+  "proofTooMuch": "Only {left} is left to pay on this bill",
+  "@proofTooMuch": {
+    "placeholders": {
+      "left": {
+        "type": "String"
+      }
+    }
+  },
+  "proofReference": "Reference / transaction number",
+  "proofReferenceHint": "The number on the OMT / Whish receipt",
+  "proofPaidOn": "Day you paid",
+  "proofChangeDay": "Change",
+  "proofPhoto": "Photo of the receipt",
+  "proofPhotoNeeded": "Add a photo of the receipt.",
+  "proofNote": "Note for the municipality (optional)",
+  "proofSend": "Send",
+  "proofSentTitle": "Receipt sent",
+  "proofSentBody": "The municipality will check it. When it is approved, the payment appears on your bill with a receipt number.",
+  "proofUploadError": "The photo could not be sent. Check the connection and try again.",
+  "proofAlreadyWaiting": "A receipt for this bill is already waiting for the municipality.",
+  "proofBillClosed": "This bill is not waiting for a payment any more.",
+  "proofBadDay": "The day you paid must be within the last 60 days.",
+  "proofTooMany": "Too many receipts sent today. Please try again tomorrow.",
+  "proofNotVerified": "Only verified citizens can send a receipt.",
+  "proofWaitingTitle": "Your receipt is waiting for the municipality",
+  "proofWaitingBody": "You will get a notification when it is checked.",
+  "proofsSent": "Receipts you sent",
+  "proofWaiting": "Waiting for the municipality",
+  "proofApproved": "Approved — the payment is recorded",
+  "proofRejected": "Not accepted",
+  "proofReason": "Reason: {reason}",
+  "@proofReason": {
+    "placeholders": {
+      "reason": {
+        "type": "String"
+      }
+    }
+  },
+  "proofAdminNote": "Note: {note}",
+  "@proofAdminNote": {
+    "placeholders": {
+      "note": {
+        "type": "String"
+      }
+    }
+  },
+  "proofSeePhoto": "See the photo",
+  "notifProofRejected": "Your receipt for bill {number} was not accepted",
+  "@notifProofRejected": {
+    "placeholders": {
+      "number": {
+        "type": "String"
+      }
+    }
+  },
+  "notifDueToday": "Bill {number} is due today",
+  "@notifDueToday": {
+    "placeholders": {
+      "number": {
+        "type": "String"
+      }
+    }
+  },
+  "notifDueTomorrow": "Bill {number} is due tomorrow",
+  "@notifDueTomorrow": {
+    "placeholders": {
+      "number": {
+        "type": "String"
+      }
+    }
+  },
+  "notifDueInDays": "{days, plural, other{Bill {number} is due in {days} days}}",
+  "@notifDueInDays": {
+    "placeholders": {
+      "number": {
+        "type": "String"
+      },
+      "days": {
+        "type": "int"
+      }
+    }
+  },
+  "notifDueBody": "Left to pay: {amount}\nDue date: {date}",
+  "@notifDueBody": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      },
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "notifOverdue": "Bill {number} is overdue",
+  "@notifOverdue": {
+    "placeholders": {
+      "number": {
+        "type": "String"
+      }
+    }
+  },
+  "notifOverdueBody": "Left to pay: {amount}\nIt was due on {date}",
+  "@notifOverdueBody": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      },
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "notifFeeDueToday": "{fee} is due today",
+  "@notifFeeDueToday": {
+    "placeholders": {
+      "fee": {
+        "type": "String"
+      }
+    }
+  },
+  "notifFeeDueTomorrow": "{fee} is due tomorrow",
+  "@notifFeeDueTomorrow": {
+    "placeholders": {
+      "fee": {
+        "type": "String"
+      }
+    }
+  },
+  "notifFeeDueInDays": "{days, plural, other{{fee} is due in {days} days}}",
+  "@notifFeeDueInDays": {
+    "placeholders": {
+      "fee": {
+        "type": "String"
+      },
+      "days": {
+        "type": "int"
+      }
+    }
+  },
+  "notifFeeOverdue": "{fee} is overdue",
+  "@notifFeeOverdue": {
+    "placeholders": {
+      "fee": {
+        "type": "String"
+      }
+    }
+  },
+  "notifHouseholdFee": "Fee of your household",
+  "pushTitle": "Notifications on this device",
+  "pushOffHint": "Get a message on this phone when something new arrives (bills, reminders, announcements).",
+  "pushOn": "On: new notifications pop up on this device.",
+  "pushFailed": "Notifications could not be turned on. Try again.",
+  "pushBlocked": "Notifications are blocked for this site. Allow them in the browser settings, then come back.",
+  "pushUnsupported": "This browser cannot show notifications. Try Chrome, Edge or Firefox.",
+  "pushIphoneHint": "On iPhone: in Safari tap Share, then \"Add to Home Screen\". Open Sweissa from the Home Screen to turn on notifications.",
+  "papers": "Papers & certificates",
+  "papersSubtitle": "Request a certificate or a paper from the municipality",
+  "requestPaper": "Request a paper",
+  "paperChoose": "Choose the paper",
+  "paperMyRequests": "My requests",
+  "noPaperRequests": "You have not requested any paper yet.",
+  "noPapersAvailable": "No papers can be requested in the app yet. Please visit the municipality office.",
+  "paperOnlyVerified": "Only verified citizens can request papers. The municipality will verify your account.",
+  "paperFree": "Free",
+  "paperRequirements": "What you need to know / bring",
+  "paperDetails": "Details for the municipality (optional)",
+  "paperDetailsHint": "e.g. what you need the paper for",
+  "paperBillNote": "A bill of {price} will be added to My money. Pay it at the office or send an OMT / Whish receipt.",
+  "@paperBillNote": {
+    "placeholders": {
+      "price": {
+        "type": "String"
+      }
+    }
+  },
+  "paperFreeNote": "This paper is free.",
+  "paperSend": "Send the request",
+  "paperSent": "Request sent. You will get a notification when it moves on.",
+  "paperAlreadyOpen": "You already have an open request for this paper.",
+  "paperTooMany": "Too many requests today. Please try again tomorrow.",
+  "paperNotAvailable": "This paper cannot be requested in the app any more.",
+  "paperCannotCancel": "This request cannot be cancelled any more: the office already started on it.",
+  "paperCancel": "Cancel the request",
+  "paperCancelConfirm": "Cancel this request? Its unpaid bill is cancelled too.",
+  "paperKeep": "Keep it",
+  "paperCancelDone": "The request was cancelled.",
+  "paperYouCancelled": "You cancelled it",
+  "paperPending": "Waiting",
+  "paperProcessing": "Being prepared",
+  "paperApproved": "Ready at the office",
+  "paperRejected": "Rejected",
+  "paperCompleted": "Collected",
+  "paperApprovedHint": "Collect it at the municipality office.",
+  "paperBill": "Bill {number}",
+  "@paperBill": {
+    "placeholders": {
+      "number": {
+        "type": "String"
+      }
+    }
+  },
+  "notifPaperPending": "Your request for {title} is waiting again",
+  "@notifPaperPending": {
+    "placeholders": {
+      "title": {
+        "type": "String"
+      }
+    }
+  },
+  "notifPaperProcessing": "Your request for {title} is being prepared",
+  "@notifPaperProcessing": {
+    "placeholders": {
+      "title": {
+        "type": "String"
+      }
+    }
+  },
+  "notifPaperApproved": "{title} is ready: collect it at the office",
+  "@notifPaperApproved": {
+    "placeholders": {
+      "title": {
+        "type": "String"
+      }
+    }
+  },
+  "notifPaperRejected": "Your request for {title} was rejected",
+  "@notifPaperRejected": {
+    "placeholders": {
+      "title": {
+        "type": "String"
+      }
+    }
+  },
+  "notifPaperCompleted": "{title}: collected",
+  "@notifPaperCompleted": {
+    "placeholders": {
+      "title": {
+        "type": "String"
+      }
+    }
+  },
+  "paperForWho": "Who is the paper for?",
+  "paperForMe": "Me",
+  "paperForHousehold": "My household",
+  "paperForOther": "Someone else",
+  "paperChooseMember": "Choose the household member",
+  "paperOtherName": "Full name of the person",
+  "paperOtherRelation": "How is he / she related to you?",
+  "paperOtherRelationHint": "e.g. father, cousin, neighbour",
+  "paperForWhoMissing": "Write the name of the person and how they are related to you.",
+  "paperNotInHousehold": "This person is not in your household.",
+  "paperForLabel": "For: {name}",
+  "@paperForLabel": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "paperFiles": "Files (optional)",
+  "paperFilesHint": "Photos or PDF, up to 5 files of 5 MB each (e.g. ID card, an old paper).",
+  "paperTakePhoto": "Take a photo",
+  "paperAddFile": "Add a photo / PDF",
+  "paperRemoveFile": "Remove",
+  "paperFileTooBig": "This file is too large (max 5 MB).",
+  "paperFileType": "Only photos (JPG, PNG, WEBP) or PDF.",
+  "paperFileMissing": "A file could not be sent. Remove it and attach it again.",
+  "paperUploadError": "The files could not be sent. Check the connection and try again.",
+  "paperFileN": "File {n}",
+  "@paperFileN": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "signup": "Create an account",
+  "signupNoAccount": "No account yet?",
+  "signupTitle": "Create an account",
+  "signupStep1": "Write your WhatsApp number. We will send you a code on WhatsApp.",
+  "signupStep2": "Write the code you got on WhatsApp, your name and a password.",
+  "signupWhatsappNumber": "WhatsApp number",
+  "signupPhoneHint": "Choose your country, then type your number, e.g. 70 123 456. This number will be your login.",
+  "signupSendCode": "Send the code on WhatsApp",
+  "signupCodeSent": "A code was sent to your WhatsApp. It is valid for 10 minutes.",
+  "signupChangeNumber": "Change the number",
+  "signupCode": "Code (6 digits)",
+  "signupCodeRequired": "Write the 6-digit code",
+  "signupNameHint": "As on your ID card",
+  "signupConfirmPassword": "Confirm the password",
+  "signupCreate": "Create my account",
+  "signupResend": "Send the code again",
+  "signupResendIn": "Send again in {seconds} s",
+  "signupBadPhone": "This phone number is not valid.",
+  "signupHasAccount": "This number already has an account. Log in instead.",
+  "signupWait": "Wait a minute before asking for a new code.",
+  "signupTooMany": "Too many codes for this number. Please try again later.",
+  "signupNotWhatsapp": "This number is not on WhatsApp.",
+  "signupSendFailed": "The code could not be sent. Please try again in a minute.",
+  "signupBadName": "Write your full name.",
+  "signupWrongCode": "The code is not correct.",
+  "signupExpiredCode": "The code has expired. Ask for a new code.",
+  "signupTooManyTries": "Too many wrong codes. Ask for a new code.",
+  "signupPhotoFailed": "The photo could not be sent. Attach it again.",
+  "fieldRequired": "Required",
+  "accountRequestTitle": "Account request",
+  "accountRequestIntro": "Your account was created. Tell the municipality who you are, so it can link your account to your record. Until then you can use the public services only.",
+  "accountRequestPhoto": "Photo of your ID card (optional)",
+  "accountRequestPhotoHint": "It helps the municipality check your request faster.",
+  "accountRequestPhotoSent": "A photo was sent with your request.",
+  "accountRequestSend": "Send the request",
+  "accountRequestSent": "Your request was sent to the municipality.",
+  "accountRequestNeedsInfo": "The municipality needs more information",
+  "accountRequestFill": "Fill in the request",
+  "accountRequestEdit": "Complete and send again",
+  "accountWaitingNoRequest": "Your account is waiting: send your account request",
+  "accountWaitingNoRequestBody": "The municipality needs to know who you are before you can see your bills, papers and record.",
+  "accountWaitingPending": "Your request is with the municipality",
+  "accountWaitingPendingBody": "You will get a notification when it is checked.",
+  "@signupResendIn": {
+    "placeholders": {
+      "seconds": {
+        "type": "int"
+      }
+    }
+  },
+  "forgotPassword": "Forgot password?",
+  "resetTitle": "Forgot password",
+  "resetStep1": "Write the number of your account. We will send you a code on WhatsApp.",
+  "resetStep2": "Write the code you got on WhatsApp and your new password.",
+  "resetLogsOut": "For your safety, every phone that is logged in with the old password will be logged out.",
+  "resetNoAccount": "No account uses this number. Create an account instead.",
+  "resetNotAllowed": "The password of this account cannot be reset here.",
+  "resetDone": "Your password was changed.",
+  "homeWelcome": "Welcome to Sweissa",
+  "homeTagline": "Municipal services, wherever you are",
+  "deviceTitle": "New device",
+  "deviceIntro": "This account is used on another device. To use it here, confirm it is you with a code sent to the account's WhatsApp number. The other device will be logged out.",
+  "deviceStep2": "Enter the code sent to your WhatsApp.",
+  "deviceConfirm": "Use this device",
+  "deviceNotNow": "Not now",
+  "deviceMoved": "This device is now linked to your account.",
+  "deviceMoveLimit": "This account was moved to a new device 3 times in 30 days. Please contact the administration.",
+  "homeTipTitle": "Add Sweissa to your Home Screen",
+  "homeTipBody": "In Safari, tap Share, then “Add to Home Screen”. The app opens like a normal app and keeps you logged in.",
+  "homeTipClose": "Close",
+  "noReportsHint": "Noticed a problem in the town, like a broken street light or uncollected rubbish? Tap \"Report a problem\" below.",
+  "noAppointmentsHint": "Need to visit the municipality? Tap \"Ask for an appointment\" below and choose a day.",
+  "noPaperRequestsHint": "Need a certificate or an official paper? Tap \"Request a paper\" below.",
+  "stillToPayUsd": "Still to pay in US dollars",
+  "stillToPayLbp": "Still to pay in Lebanese pounds",
+  "phoneCountry": "Country code",
+  "phoneSearchCountry": "Search for a country or code",
+  "phoneNoCountry": "No country found",
+  "phoneInvalid": "This number does not look right. Check the country code and the number."
 }

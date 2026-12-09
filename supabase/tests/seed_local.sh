@@ -32,7 +32,7 @@ if [ -z "$(psql_q "select to_regclass('public.municipality_settings')")" ]; then
   for f in "$TESTS_DIR/live_baseline.sql" "$SQL_DIR/06_freeze_sessions.sql" \
            "$SQL_DIR/09_citizens.sql" "$SQL_DIR/10_profiles_security.sql" \
            "$SQL_DIR/11_single_admin.sql" "$SQL_DIR/12_archive_freezes_account.sql" \
-           "$SQL_DIR/13_citizen_submissions.sql" "$SQL_DIR/14_storage.sql" "$SQL_DIR/15_finance.sql" "$SQL_DIR/16_bulk_generation.sql" "$SQL_DIR/17_request_workflows.sql" "$SQL_DIR/18_staff_links.sql" "$SQL_DIR/19_monthly_fees.sql" "$SQL_DIR/21_overview_summary.sql" "$SQL_DIR/22_account_requests.sql" "$SQL_DIR/23_account_phones.sql" \
+           "$SQL_DIR/14_storage.sql" "$SQL_DIR/15_finance.sql" "$SQL_DIR/16_bulk_generation.sql" "$SQL_DIR/17_request_workflows.sql" "$SQL_DIR/18_staff_links.sql" "$SQL_DIR/19_monthly_fees.sql" "$SQL_DIR/21_overview_summary.sql" "$SQL_DIR/22_account_requests.sql" "$SQL_DIR/23_account_phones.sql" "$SQL_DIR/25_my_household.sql" "$SQL_DIR/13_citizen_submissions.sql" "$SQL_DIR/26_notifications.sql" "$SQL_DIR/27_contact_info.sql" "$SQL_DIR/28_poll_voting.sql" "$SQL_DIR/29_citizen_appointments.sql" "$SQL_DIR/30_payment_proofs.sql" "$SQL_DIR/31_bill_reminders.sql" "$SQL_DIR/32_announcements.sql" "$SQL_DIR/33_push.sql" "$SQL_DIR/34_service_requests.sql" "$SQL_DIR/35_whatsapp_signup.sql" "$SQL_DIR/36_device_move.sql" \
            "$SQL_DIR/08_admin_access.sql" "$SQL_DIR/20_rls_speed.sql" "$SQL_DIR/24_hardening.sql"; do
     docker exec -i "$DB" psql -U postgres -q -v ON_ERROR_STOP=1 < "$f" >/dev/null 2>&1 \
       || { echo "Failed: $(basename "$f")"; exit 1; }

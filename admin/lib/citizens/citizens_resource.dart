@@ -16,6 +16,29 @@ final citizens = Resource(
   singular: 'Citizen',
   icon: Icons.badge,
   titleFields: const ['full_name'],
+  groups: const [
+    FieldGroup('Identity', Icons.badge_outlined, [
+      'full_name',
+      'father_name',
+      'mother_name',
+      'national_id',
+      'date_of_birth',
+      'gender',
+    ]),
+    FieldGroup('Contact', Icons.call_outlined, [
+      'phone',
+      'email',
+      'address',
+      'neighborhood',
+    ]),
+    FieldGroup('Household and account', Icons.home_outlined, [
+      'household_id',
+      'household_role',
+      'family_members',
+      'profile_id',
+    ]),
+    FieldGroup('Internal notes', Icons.lock_outline, ['notes']),
+  ],
   hasUpdatedAt: true,
   // official records: archived, never deleted (09_citizens.sql)
   canDelete: false,
@@ -67,6 +90,22 @@ final citizens = Resource(
     F.text('address', 'Address', search: true),
     F.text('neighborhood', 'Neighborhood', list: true, search: true),
     F.integer('family_members', 'Family members', list: true, min: 0),
+    // the household he lives in (25_my_household.sql); shown in his app
+    F.ref(
+      'household_id',
+      'Household',
+      householdRef,
+      list: true,
+      hint: 'The household this person lives in',
+    ),
+    F.choice('household_role', 'Relation in the household', const [
+      'head',
+      'spouse',
+      'child',
+      'parent',
+      'sibling',
+      'other',
+    ]),
     F.ref(
       'profile_id',
       'App account',
