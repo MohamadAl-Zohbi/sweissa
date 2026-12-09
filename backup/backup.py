@@ -123,10 +123,16 @@ from pg_policies where schemaname = 'storage'
 order by tablename, policyname;
 
 select '-- Scheduled jobs';
+-- only when pg_cron is switched on (a project without it has no cron.job)
+select to_regclass('cron.job') is not null as has_cron \gset
+\if :has_cron
 select format('select cron.unschedule(%L) where exists (select 1 from cron.job where jobname = %L);',
               jobname, jobname)
        || E'\n' || format('select cron.schedule(%L, %L, %L);', jobname, schedule, command)
 from cron.job order by jobname;
+\else
+select '-- (none: pg_cron is not switched on)';
+\endif
 """
 
 # row count of every table we care about (the restore check compares these)
